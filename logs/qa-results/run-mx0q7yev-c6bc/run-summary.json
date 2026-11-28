@@ -1,0 +1,141 @@
+{
+  "runStamp": "mx0q7yev-c6bc",
+  "startedAt": "2026-11-28T18:18:35.819Z",
+  "phases": [
+    {
+      "id": "02",
+      "name": "auth",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 10427,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-02-auth.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-02-auth.jsonl"
+    },
+    {
+      "id": "03",
+      "name": "trees",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 4203,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-03-trees.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-03-trees.jsonl"
+    },
+    {
+      "id": "04",
+      "name": "people",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 6546,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-04-people.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-04-people.jsonl"
+    },
+    {
+      "id": "05",
+      "name": "relationships",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 16260,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-05-relationships.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-05-relationships.jsonl"
+    },
+    {
+      "id": "06",
+      "name": "engine",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 8393,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-06-engine.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-06-engine.jsonl"
+    },
+    {
+      "id": "07",
+      "name": "languages",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 4298,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-07-languages.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-07-languages.jsonl"
+    },
+    {
+      "id": "09",
+      "name": "db-realtime",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 54354,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-09-db-realtime.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-09-db-realtime.jsonl"
+    },
+    {
+      "id": "10",
+      "name": "admin",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 14662,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-10-admin.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-10-admin.jsonl"
+    },
+    {
+      "id": "11",
+      "name": "sharing",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 9887,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-11-sharing.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-11-sharing.jsonl"
+    },
+    {
+      "id": "12",
+      "name": "import-export",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 5212,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-12-import-export.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-12-import-export.jsonl"
+    },
+    {
+      "id": "13",
+      "name": "storage-fcm",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 4448,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-13-storage-fcm.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-13-storage-fcm.jsonl"
+    },
+    {
+      "id": "14",
+      "name": "security",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 12864,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-14-security.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-14-security.jsonl"
+    },
+    {
+      "id": "15",
+      "name": "performance",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 20570,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-15-performance.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-15-performance.jsonl"
+    },
+    {
+      "id": "17",
+      "name": "final-journey",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 12067,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-17-final-journey.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-17-final-journey.jsonl"
+    },
+    {
+      "id": "16",
+      "name": "ui",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 263189,
+      "logPath": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa\\phase-16-ui.log",
+      "resultFile": "V:\\work\\fullstack\\Tree-Map-FullProject\\logs\\qa-results\\run-mx0q7yev-c6bc\\phase-16-ui.jsonl"
+    }
+  ]
+}

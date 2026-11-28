@@ -1,0 +1,57 @@
+{
+  "name": "phase-17-final-journey",
+  "counts": {
+    "PASS": 4
+  },
+  "executed": 4,
+  "results": [
+    {
+      "id": "E2E-001",
+      "label": "full isolated journey completes every step",
+      "status": "PASS",
+      "expected": "register → tree → canonical parent/sibling/marriage edges (no shortcut rows) → birth order → analyze → share → invite/grants → guarded cross-tree search → export → import → delete → DB rows gone",
+      "actual": "{\"registerCreate\":true,\"fatherMotherChild\":true,\"canonicalEdges\":true,\"explicitTypes\":true,\"birthOrder\":true,\"analyze\":true,\"share\":true,\"inviteViewer\":true,\"viewerGrants\":true,\"crossTreeGuard\":true,\"exportKinmap\":true,\"importCopy\":true,\"deleteOriginal\":true}",
+      "detail": "",
+      "evidence": "originalTree=eHyNG4M9Bj26J9B1sT1Sd, importedCopy=nnWM8elnwN3xEfaQCVfWY, slug=qa17-journey-mx0qbnqa-c5f386-a8ffd2, storedTypes=[\"father\",\"mother\",\"sibling\",\"wife\"], dbRows={\"tree\":0,\"people\":0,\"relationships\":0,\"permissions\":0,\"invitations\":0,\"links\":0}",
+      "files": [],
+      "fix": "E2E-001 asserted UI labels (\"son\"/\"sister\") as stored row types; canonical storage is root→child father plus sibling, so the check now asserts canonical edges and forbids shortcut rows.",
+      "retest": "node scripts/qa/phase-17-final-journey.mjs"
+    },
+    {
+      "id": "E2E-002",
+      "label": "owner + editor realtime journey delivers the event without leaking to a third session",
+      "status": "PASS",
+      "expected": "editor receives person.created, holds editor grants, sees the REST-created person; unrelated session receives nothing",
+      "actual": "invite=201, accept=200, grants=true, create=201, event=person.created, actorMatches=true, editorPeople=2, leaked=false",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "E2E-003",
+      "label": "production-content guard passes",
+      "status": "PASS",
+      "expected": "npm run verify:content exits 0",
+      "actual": "exit=0",
+      "detail": "",
+      "evidence": "PASS no demo credentials/tree names or verification accounts in frontend/src (8 allow-listed illustrative line(s)) | PASS seed gates demo users/tree behind NODE_ENV !== production | PASS seed requires admin credentials in production | PASS production seed branch reports that no demo data was created |  | ✅ Production content checks passed.",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "E2E-004",
+      "label": "phase 17 output contains no FAIL/❌/429",
+      "status": "PASS",
+      "expected": "zero failed checks and zero observed HTTP 429 responses in this phase",
+      "actual": "failures=0, 429s=0, requestsObserved=17",
+      "detail": "",
+      "evidence": "statuses=[200,201,403]",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    }
+  ]
+}

@@ -43,6 +43,14 @@ import { CanvasSkeleton, ResultSkeleton } from '../components/Skeleton';
 const nodeTypes = { personNode: PersonNode, unionNode: UnionNode };
 const cloneData = (value) => JSON.parse(JSON.stringify(value || []));
 
+function finitePosition(value, index) {
+  const x = Number(value?.x);
+  const y = Number(value?.y);
+  return Number.isFinite(x) && Number.isFinite(y)
+    ? { x, y }
+    : { x: 120 + (index % 5) * 260, y: 120 + Math.floor(index / 5) * 200 };
+}
+
 function descendantsOf(id, relationships) {
   const result = new Set();
   const walk = (current, seen) => {
@@ -262,7 +270,7 @@ function Editor() {
   const buildNodes = useCallback((list) => list.map((person, index) => ({
     id: person.id,
     type: person.type === 'union' ? 'unionNode' : 'personNode',
-    position: person.position || { x: 120 + (index % 5) * 260, y: 120 + Math.floor(index / 5) * 200 },
+    position: finitePosition(person.position, index),
     data: { person },
   })), []);
 

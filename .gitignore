@@ -58,6 +58,6 @@ coverage/
 !logs/qa-final-verify.log
 /logs/qa-results/qa-results.jsonl
 /logs/qa-results/run-*/
-!/logs/qa-results/run-mx0bxqpq-9d3b/
+!/logs/qa-results/run-mx0q7yev-c6bc/
 !/logs/qa-results/latest.json
-!/logs/qa-results/run-mx0bxqpq-9d3b/*.json
+!/logs/qa-results/run-mx0q7yev-c6bc/*.json

@@ -1,0 +1,197 @@
+{
+  "name": "phase-03-trees",
+  "counts": {
+    "PASS": 13
+  },
+  "executed": 13,
+  "results": [
+    {
+      "id": "TREE-001",
+      "label": "POST /trees creates a tree with a matching Neon row",
+      "status": "PASS",
+      "expected": "HTTP 201, private tree owned by QA user, Neon family_trees row",
+      "actual": "HTTP 201, tree.id=9r6l6MfrMoGSIYM1hveWO, Neon id=9r6l6MfrMoGSIYM1hveWO, owner=gWhfxIu97BytwMuxBh-o1, visibility=private",
+      "detail": "139 ms",
+      "evidence": "users.id=gWhfxIu97BytwMuxBh-o1",
+      "files": [
+        "backend/controllers/treeController.js",
+        "backend/repositories/NeonRepository.js"
+      ],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "TREE-002",
+      "label": "GET /trees lists the isolated tree for its owner",
+      "status": "PASS",
+      "expected": "HTTP 200 and list contains HnuPWhtfqjzf9bSAz7T7_ and 9r6l6MfrMoGSIYM1hveWO",
+      "actual": "HTTP 200, listed ids=2, contains isolated=true",
+      "detail": "",
+      "evidence": "listed ids=9r6l6MfrMoGSIYM1hveWO,HnuPWhtfqjzf9bSAz7T7_",
+      "files": [
+        "backend/controllers/treeController.js"
+      ],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "TREE-003",
+      "label": "GET /trees/:id returns the tree detail",
+      "status": "PASS",
+      "expected": "HTTP 200 with id=HnuPWhtfqjzf9bSAz7T7_, title=QA isolation tree-mx0q86wt-e43966, owner=gWhfxIu97BytwMuxBh-o1",
+      "actual": "HTTP 200, id=HnuPWhtfqjzf9bSAz7T7_, title=QA isolation tree-mx0q86wt-e43966, owner=gWhfxIu97BytwMuxBh-o1",
+      "detail": "",
+      "evidence": "",
+      "files": [
+        "backend/controllers/treeController.js",
+        "backend/utils/access.js"
+      ],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "TREE-004",
+      "label": "PUT /trees/:id updates title and description and Neon reflects it",
+      "status": "PASS",
+      "expected": "HTTP 200; response and Neon title=QA renamed tree title-mx0q86wt-e43966, description=Updated description desc-mx0q86wt-e43966",
+      "actual": "HTTP 200, response title=QA renamed tree title-mx0q86wt-e43966, Neon title=QA renamed tree title-mx0q86wt-e43966, Neon description=Updated description desc-mx0q86wt-e43966",
+      "detail": "119 ms",
+      "evidence": "",
+      "files": [
+        "backend/controllers/treeController.js"
+      ],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "TREE-005",
+      "label": "tree settings persist through PUT /trees/:id and in Neon",
+      "status": "PASS",
+      "expected": "HTTP 200; response and family_trees.settings showContact=true, allowDownload=false, theme=light",
+      "actual": "HTTP 200, response={\"showBirthDate\":true,\"showPhoto\":true,\"showContact\":true,\"allowDownload\":false,\"allowPublicRelationshipSearch\":true,\"theme\":\"light\"}, Neon={\"theme\":\"light\",\"showPhoto\":true,\"showContact\":true,\"allowDownload\":false,\"showBirthDate\":true,\"allowPublicRelationshipSearch\":true}",
+      "detail": "routes/trees.js implements settings via PUT /trees/:id (no separate settings route)",
+      "evidence": "",
+      "files": [
+        "backend/routes/trees.js",
+        "backend/controllers/treeController.js"
+      ],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "TREE-006",
+      "label": "shareTree generates a public slug and handles unlisted/private transitions",
+      "status": "PASS",
+      "expected": "HTTP 200 for public/unlisted/private; generated publicSlug; private url=null; Neon visibility=private",
+      "actual": "public HTTP 200 slug=qa-renamed-tree-title-mx0q86wt-e43966-6c1908; unlisted HTTP 200 visibility=unlisted; private HTTP 200 visibility=private url=null; Neon visibility=private",
+      "detail": "shareTree keeps an existing publicSlug when switching to private; no new share URL is returned",
+      "evidence": "public_slug in Neon after private=qa-renamed-tree-title-mx0q86wt-e43966-6c1908",
+      "files": [
+        "backend/controllers/treeController.js",
+        "backend/repositories/NeonRepository.js"
+      ],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "TREE-007",
+      "label": "generated public slugs are unique and explicit reuse returns 409",
+      "status": "PASS",
+      "expected": "second generated slug differs; reusing the first slug returns HTTP 409 and leaves each Neon slug on one tree",
+      "actual": "second slug=qa-slug-tree-mx0q86wt-e43966-7276c4, first slug=qa-renamed-tree-title-mx0q86wt-e43966-6c1908, reuse HTTP 409 (A record with this value already exists), Neon rows with first slug=1, second tree slug after conflict=qa-slug-tree-mx0q86wt-e43966-7276c4",
+      "detail": "",
+      "evidence": "family_trees.public_slug is UNIQUE; public_shares.slug is UNIQUE",
+      "files": [
+        "backend/controllers/treeController.js",
+        "backend/repositories/NeonRepository.js",
+        "backend/middleware/security.js"
+      ],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "TREE-008",
+      "label": "a second isolated user cannot read, update or delete the private tree",
+      "status": "PASS",
+      "expected": "HTTP 403 for GET/PUT/DELETE and unchanged Neon title",
+      "actual": "GET=403, PUT=403, DELETE=403, Neon title=QA renamed tree title-mx0q86wt-e43966",
+      "detail": "",
+      "evidence": "outsider user.id=3fseaG3jEN-fi9KvUFBQG; tree owner=gWhfxIu97BytwMuxBh-o1",
+      "files": [
+        "backend/utils/access.js",
+        "backend/controllers/treeController.js"
+      ],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "TREE-009",
+      "label": "new tree people and relationship lists are empty in API and Neon",
+      "status": "PASS",
+      "expected": "HTTP 200 with [] for both lists and 0 rows in Neon",
+      "actual": "people HTTP 200 count=0 Neon=0; relationships HTTP 200 count=0 Neon=0",
+      "detail": "",
+      "evidence": "",
+      "files": [
+        "backend/controllers/memberController.js",
+        "backend/controllers/relationshipController.js"
+      ],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "TREE-010",
+      "label": "DELETE /trees/:id removes the tree and cascades people and relationships",
+      "status": "PASS",
+      "expected": "HTTP 200; before=2 people/1 relationship; after=0 trees/0 people/0 relationships in Neon",
+      "actual": "relationship HTTP 201, delete HTTP 200, before={\"people\":2,\"relationships\":1}, after={\"trees\":0,\"people\":0,\"relationships\":0}",
+      "detail": "",
+      "evidence": "deleted tree.id=Lg2MScWdFkNWrQUKzYtk5",
+      "files": [
+        "backend/controllers/treeController.js",
+        "backend/db/migrations/001_initial.sql"
+      ],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "TREE-011",
+      "label": "tree list excludes the deleted tree",
+      "status": "PASS",
+      "expected": "HTTP 200, list excludes Lg2MScWdFkNWrQUKzYtk5 and still includes HnuPWhtfqjzf9bSAz7T7_",
+      "actual": "HTTP 200, deleted present=false, isolated present=true, count=4",
+      "detail": "",
+      "evidence": "",
+      "files": [
+        "backend/controllers/treeController.js",
+        "backend/repositories/NeonRepository.js"
+      ],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "TREE-TIMING",
+      "label": "tree suite completed against live API and Neon",
+      "status": "PASS",
+      "expected": "all tree checks executed",
+      "actual": "suite completed",
+      "detail": "total 3223 ms",
+      "evidence": "main tree=HnuPWhtfqjzf9bSAz7T7_; owner=gWhfxIu97BytwMuxBh-o1",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "CLEANUP",
+      "label": "fresh tree accounts and trees removed",
+      "status": "PASS",
+      "expected": "all created trees and users removed",
+      "actual": "cleanup completed",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    }
+  ]
+}

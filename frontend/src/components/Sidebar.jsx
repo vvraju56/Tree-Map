@@ -30,7 +30,8 @@ export default function Sidebar() {
     };
   }, []);
 
-  const items = isAdmin({ user }) ? [...baseItems, { to: '/admin', icon: Shield, labelKey: 'nav.admin' }] : baseItems;
+  const items = [...baseItems];
+  if (isAdmin({ user })) items.push({ to: '/admin', icon: Shield, labelKey: 'nav.admin' });
   items.push({ to: '/settings', icon: Settings, labelKey: 'nav.settings' });
 
   const handleLogout = async () => {

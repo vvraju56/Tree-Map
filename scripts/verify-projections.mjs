@@ -40,20 +40,36 @@ const pg = new Pool({
     : { rejectUnauthorized: pgSslMode === 'verify-full' },
 });
 
+// A full QA run can leave a real (bounded) backlog for the 10s projection
+// worker. Allow that backlog to drain instead of failing on a 20s test timeout.
+const OUTBOX_WAIT_MS = Number(process.env.OUTBOX_WAIT_MS) || 180000;
+
 async function waitForOutbox(label) {
-  const deadline = Date.now() + 20000;
+  const deadline = Date.now() + OUTBOX_WAIT_MS;
+  let lastReported = -1;
   while (Date.now() < deadline) {
     const { rows } = await pg.query(
       "SELECT count(*)::int AS n FROM sync_outbox WHERE status <> 'done'"
     );
-    if (rows[0].n === 0) return;
+    const remaining = rows[0].n;
+    if (remaining === 0) return;
+    if (remaining !== lastReported) {
+      console.log(`Waiting for outbox (${label}): ${remaining} event(s) remaining`);
+      lastReported = remaining;
+    }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  throw new Error(`Timed out waiting for outbox to settle (${label})`);
+  const { rows } = await pg.query(
+    "SELECT count(*)::int AS n FROM sync_outbox WHERE status <> 'done'"
+  );
+  throw new Error(`Timed out waiting for outbox to settle (${label}); ${rows[0].n} event(s) remain`);
 }
 
 async function main() {
   console.log(`KinMap projection verification → ${API_URL}\n`);
+
+  // Drain any earlier QA backlog first so this check measures its own events.
+  await waitForOutbox('pre-existing projection backlog');
 
   const login = await fetch(`${API_URL}/auth/login`, {
     method: 'POST',

@@ -1,0 +1,93 @@
+{
+  "name": "phase-15-performance",
+  "counts": {
+    "PASS": 7
+  },
+  "executed": 7,
+  "results": [
+    {
+      "id": "PERF-001",
+      "label": "GET /health p95 is under 500ms over 20 sequential requests",
+      "status": "PASS",
+      "expected": "20 × HTTP 200 and p95 < 500ms",
+      "actual": "p95=18ms, statuses=200",
+      "detail": "",
+      "evidence": "samples_ms=83,18,12,13,12,12,15,13,15,13,12,12,11,12,10,16,10,11,10,12",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "PERF-002",
+      "label": "bulk import of 500 people completes under 30000ms",
+      "status": "PASS",
+      "expected": "HTTP 201, 500 people + 499 relationships in Neon, < 30000ms",
+      "actual": "importMs=8377, people=500, relationships=499, status=201",
+      "detail": "",
+      "evidence": "threshold_ms=30000",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "PERF-003",
+      "label": "GET /trees/:id/people for 500 people is under 1000ms",
+      "status": "PASS",
+      "expected": "HTTP 200 with 500 people in < 1000ms",
+      "actual": "84ms, people=500, status=200",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "PERF-004",
+      "label": "/relationships/find on a supported 11-hop chain is under 2000ms",
+      "status": "PASS",
+      "expected": "HTTP 200, found=true, < 2000ms on an 11-hop chain inside the 500-person tree",
+      "actual": "95ms, status=200, found=true, nodes=12",
+      "detail": "",
+      "evidence": "bfs_cap_hops=14; full_chain_hops=499 (outside the supported cap and not claimed)",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "PERF-005",
+      "label": "20 concurrent GET /health requests all succeed without 429",
+      "status": "PASS",
+      "expected": "20 × HTTP 200, zero 429 responses",
+      "actual": "elapsed=238ms, statuses=[200]",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "PERF-006",
+      "label": "frontend production build completes and chunk-size advisory is captured",
+      "status": "PASS",
+      "expected": "npm run build exits 0; advisory text recorded (advisories are not failures)",
+      "actual": "exit=0, outputChars=3606",
+      "detail": "",
+      "evidence": "(!) Some chunks are larger than 500 kB after minification. Consider: | - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\u001b[39m",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "PERF-007",
+      "label": "multipart payload above 10MB is rejected within 5s",
+      "status": "PASS",
+      "expected": "HTTP 400/413 in < 5000ms",
+      "actual": "status=413, 823ms, bytes=10485987",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    }
+  ]
+}

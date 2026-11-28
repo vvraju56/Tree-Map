@@ -45,6 +45,10 @@ function mapTree(r) {
 
 function mapPerson(r) {
   if (!r) return null;
+  const storedPosition = r.position && typeof r.position === 'object' ? r.position : {};
+  const x = Number(storedPosition.x);
+  const y = Number(storedPosition.y);
+  const position = Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: 0, y: 0 };
   return {
     id: r.id, _id: r.id, treeId: r.tree_id, originalName: r.original_name || '',
     nickname: r.nickname || '', displayName: r.display_name,
@@ -53,7 +57,7 @@ function mapPerson(r) {
     birthOrder: r.birth_order ?? null, instagramUsername: r.instagram_username || null,
     photo: r.photo_url || null, notes: r.notes || '', contact: r.contact || {},
     isUnknown: Boolean(r.is_unknown), unknownKind: r.unknown_kind || null,
-    position: r.position || {}, verified: r.verified !== false,
+    position, verified: r.verified !== false,
     createdBy: r.created_by || null, seedKey: r.seed_key || null, version: r.version,
     createdAt: r.created_at, updatedAt: r.updated_at,
   };

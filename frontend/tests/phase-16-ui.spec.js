@@ -105,7 +105,7 @@ async function ensureSession(browser) {
   return session;
 }
 
-async function authContext(browser, { authJson, viewport = { width: 1440, height: 900 } } = {}) {
+async function authContext(browser, { authJson, viewport = { width: 1440, height: 900 }, allowConsoleErrors = [] } = {}) {
   const current = authJson ? JSON.parse(authJson) : await ensureSession(browser);
   const value = authJson || current.authJson;
   const context = await browser.newContext({ viewport });
@@ -115,6 +115,16 @@ async function authContext(browser, { authJson, viewport = { width: 1440, height
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error.message || error)));
+  // Console errors are real UI failures (duplicate React keys, NaN SVG
+  // geometry, etc.), so they count in the same error budget as page errors.
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error') return;
+    const text = msg.text();
+    // Some checks deliberately trigger a 4xx response and assert the rendered
+    // error. Those browser network logs are not JavaScript/runtime errors.
+    if (allowConsoleErrors.some((pattern) => pattern.test(text))) return;
+    errors.push(`console: ${text}`);
+  });
   return { context, page, errors };
 }
 
@@ -550,7 +560,9 @@ test.describe.serial('Phase 16 — live UI suite', () => {
     await emit('UI-012', async () => {
       const { tree: treeA } = await setupTree('UI012A');
       const { tree: treeB } = await setupTree('UI012B');
-      const { context, page, errors } = await authContext(browser);
+      const { context, page, errors } = await authContext(browser, {
+        allowConsoleErrors: [/Failed to load resource: the server responded with a status of 403/],
+      });
       await page.goto('/connect');
       await pickConnectionPerson(page, 'Person A', `UI012A Root ${STAMP}`);
       await pickConnectionPerson(page, 'Person B', `UI012B Root ${STAMP}`);
@@ -563,7 +575,7 @@ test.describe.serial('Phase 16 — live UI suite', () => {
       return {
         ok,
         expected: 'live API rejects an unlinked cross-tree search and the UI surfaces the exact error',
-        actual: `alert=${brief(message)}, pageErrors=${errors.length}`,
+        actual: `alert=${brief(message)}, errors=${brief(errors)}`,
         evidence: `treeA=${treeA.id}, treeB=${treeB.id}`,
       };
     });
@@ -848,6 +860,9 @@ test.describe.serial('Phase 16 — live UI suite', () => {
     await emit('UI-019', async () => {
       const { context, page, errors } = await authContext(browser);
       await page.goto('/dashboard');
+      // `load` fires before React hydrates; wait for the shell controls so the
+      // accessibility audit cannot inspect an empty document.
+      await page.locator('button:visible').first().waitFor({ state: 'visible', timeout: 15000 });
       const audit = await page.evaluate(() => {
         const unnamed = [...document.querySelectorAll('button')].filter((button) => {
           const label = button.getAttribute('aria-label') || button.getAttribute('title') || button.innerText.trim();
@@ -873,7 +888,12 @@ test.describe.serial('Phase 16 — live UI suite', () => {
   test('UI-020 empty, loading and error states render safely', async ({ browser }) => {
     await emit('UI-020', async () => {
       const fresh = await registerViaUi(browser, { email: `ui-empty-${STAMP}@example.com` });
-      const authCtx = await authContext(browser, { authJson: fresh.authJson });
+      const authCtx = await authContext(browser, {
+        authJson: fresh.authJson,
+        // This check deliberately requests a non-existent tree and asserts the
+        // redirect; the resulting 404 network log is not a runtime error.
+        allowConsoleErrors: [/Failed to load resource: the server responded with a status of 404/],
+      });
       const page = authCtx.page;
       await page.route('**/api/trees', async (route) => {
         // Delay the real response only; the request still reaches the API.
@@ -887,7 +907,9 @@ test.describe.serial('Phase 16 — live UI suite', () => {
         .catch(() => false);
       await page.getByText('Your first tree starts here').waitFor();
       const emptySeen = await page.getByText('Your first tree starts here').isVisible();
-      await page.unroute('**/api/trees');
+      // Keep the delayed real route installed until context close; unrouting
+      // while a delayed request is still pending makes Playwright report a
+      // duplicate "Route is already handled" error.
       await page.goto('/trees/not-a-real-tree-id');
       await page.waitForURL('**/dashboard', { timeout: 15_000 });
       const recovered = page.url().endsWith('/dashboard');
@@ -896,9 +918,9 @@ test.describe.serial('Phase 16 — live UI suite', () => {
       return {
         ok,
         expected: 'loading skeleton, real empty state and invalid-tree error redirect all render without page errors',
-        actual: `loading=${loadingSeen}, empty=${emptySeen}, errorRedirect=${recovered}, pageErrors=${fresh.errors.length + authCtx.errors.length}`,
+        actual: `loading=${loadingSeen}, empty=${emptySeen}, errorRedirect=${recovered}, errors=${brief([...fresh.errors, ...authCtx.errors])}`,
         evidence: `isolated account=ui-empty-${STAMP}@example.com`,
-        fix: 'The skeleton assertion sampled before mount; it now waits for the real loading state while the genuine /api/trees response is delayed by 1.5 s.',
+        fix: 'The skeleton assertion now waits for the real loading state while the genuine /api/trees response is delayed by 1.5 s. The route stays installed until context close to avoid a duplicate-handler race, and the deliberately requested invalid tree 404 is excluded from the runtime-error budget.',
         retest: 'node frontend/node_modules/@playwright/test/cli.js test tests/phase-16-ui.spec.js --grep UI-020',
       };
     });

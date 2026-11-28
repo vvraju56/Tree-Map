@@ -167,23 +167,23 @@ Local commands re-run during the final verification pass (latest outputs; no moc
 | `npm run verify:projections` | Passed; Neon-derived Mongo/Turso projections and orphan recovery observed |
 | `npm run verify:realtime` | Passed; scoped presence, cursors and REST-writer change events |
 | `npm run verify:features` | Passed; auth honesty, photo validation/honest `501`, duplicate `409`, imports/exports, admin RBAC, notifications and cross-tree links |
-| `npm run verify` | Passed end-to-end in an earlier H7-era run: content guard → tests → smoke → explicit-family verification → extended-family verification → projections → realtime → features → production build. No `FAIL`, `❌`, or `429` appeared in that final output; Vite emitted only the existing chunk-size advisory. This is historical evidence, not a result for the 2026-11-28 changes below. |
+| `npm run verify` | Passed end-to-end in the final reviewed run: content guard → tests → smoke → explicit-family verification → extended-family verification → projections → realtime → features → production build. `logs/qa-final-verify.log` contains no `FAIL`, `❌`, or `429`; Vite emitted only the existing chunk-size advisory. |
 | CI YAML parse | Passed in the earlier run |
 
-All commands above were re-executed in the H7-era pass. Credential-gated behavior was reported as `SKIP`, not passed; changes were committed only after the final explicit request.
+All commands above were re-executed against the restarted local API and frontend in the final pass. Credential-gated behavior was reported as `SKIP`, not passed.
 
 ## Residual risk statement
 
-This repository is not claimed as production-ready. It is a database-backed implementation with all discovered fake/local-only behaviors fixed in the working tree; the full local `npm run verify` chain passed in the earlier H7-era run and must be re-run after the 2026-11-28 follow-up changes. Hosted Neon, Firebase Authentication, Firebase Storage, FCM, MongoDB Atlas and Turso must be configured and verified by the operator using real credentials. The local Firebase service-account JSON and stale Turso token must never be committed and should be rotated if they were ever exposed.
+This repository is not claimed as production-ready. It is a database-backed implementation with all discovered fake/local-only behaviors fixed in the working tree; the final local `npm run verify` chain and QA run `run-mx0q7yev-c6bc` are green. Hosted Neon, Firebase Authentication, Firebase Storage, FCM, MongoDB Atlas and Turso must be configured and verified by the operator using real credentials. The local Firebase service-account JSON and stale Turso token must never be committed and should be rotated if they were ever exposed.
 
-## 2026-11-28 follow-up remediation (committed after verification)
+## 2026-11-28 follow-up remediation (re-verified in the final run)
 
 | Area | Change | Verification status |
 |---|---|---|
-| Session revocation | `auth_sessions` migration 007 and `backend/services/sessionSecurity.js` track hashed JTIs; password change revokes all *other* live sessions; logout stays current-jti and idempotent; bounded Neon-only cleanup deletes only expired rows. | Static checks pass. Live restart/re-login verification is still required because the API was intentionally left running. Legacy JWTs issued before the jti ledger cannot be individually enumerated. |
-| Share expiry | `POST /api/trees/share/:id` accepts future ISO `expiresAt` or `null`, persists to `public_shares.expires_at`, and public reads/search return `410` before any tree data is read. | Static checks pass; live share/share-read probe still required. |
-| Projection guards | Turso writes require a positive integer version and return `invalid-version` for bad input or `newer-or-equal-version-exists` for genuine staleness; Mongo snapshot/graph reads sort by `version: -1`. | Static checks pass; `verify:projections` must be re-run. |
-| Health honesty | `/api/health` reads live Mongoose state and a bounded Turso `SELECT 1`; Firebase remains configuration state and realtime reports server attachment. | Static checks pass; live probe against the restarted API required. |
-| Import validation | Malformed `sanitizeImportPayload` errors map to `400` before tree creation, and imported names/notes/contact strings pass through `stripMarkup`. | Static checks pass; IO-009 QA case must be re-run. |
+| Session revocation | `auth_sessions` migration 007 and `backend/services/sessionSecurity.js` track hashed JTIs; password change revokes all *other* live sessions; logout stays current-jti and idempotent; bounded Neon-only cleanup deletes only expired rows. | AUTH-008/AUTH-014/AUTH-015, SEC-009 and final `npm run verify` PASS. |
+| Share expiry | `POST /api/trees/share/:id` accepts future ISO `expiresAt` or `null`, persists to `public_shares.expires_at`, and public reads/search return `410` before any tree data is read. | SHARE-015 and final `npm run verify` PASS. |
+| Projection guards | Turso writes require a positive integer version and return `invalid-version` for bad input or `newer-or-equal-version-exists` for genuine staleness; Mongo snapshot/graph reads sort by `version: -1`. | DB-006/007/008 and `verify:projections` PASS in the final run. |
+| Health honesty | `/api/health` reads live Mongoose state and a bounded Turso `SELECT 1`; Firebase remains configuration state and realtime reports server attachment. | `npm run smoke` and `verify:features` PASS in the final run. |
+| Import validation | Malformed `sanitizeImportPayload` errors map to `400` before tree creation, and imported names/notes/contact strings pass through `stripMarkup`. | IO-009 and `verify:features` PASS in the final run. |
 
-No commit was created. The running API was not restarted; new migrations, routes and health semantics only take effect on the next start.
+The final changes remain in the working tree and have not been committed. The API was restarted with explicit local Neon/Mongo/rate-limit environment values before the final QA and verify runs.

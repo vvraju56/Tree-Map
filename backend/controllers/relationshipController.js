@@ -147,8 +147,13 @@ exports.addFamilyRelationship = async (req, res) => {
     await assertCanMutateAsync(req.user, tree, 'person.create');
     const input = cleanExplicitPerson(req.body.rootPerson || req.body.newPerson || req.body.person, null);
     if (!input) throw badRequest('Enter a name for the first family member');
-    const prepared = preparePersonData({ ...input, treeId, createdBy: userId, isUnknown: false, unknownKind: null });
-    const duplicate = findDuplicatePerson(await repo.listPeople(treeId), prepared);
+    const existingPeople = await repo.listPeople(treeId);
+    const position = input.position || {
+      x: 240 + (existingPeople.length % 4) * 260,
+      y: 140 + Math.floor(existingPeople.length / 4) * 180,
+    };
+    const prepared = preparePersonData({ ...input, position, treeId, createdBy: userId, isUnknown: false, unknownKind: null });
+    const duplicate = findDuplicatePerson(existingPeople, prepared);
     if (duplicate) throw conflict('A person with this name and details already exists in this tree');
     const person = await repo.createPerson(prepared);
     emitTreeChanged(treeId, 'person.created', { personId: idOf(person) }, { actorId: userId });
