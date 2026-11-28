@@ -1,129 +1,139 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { TreePine, LayoutDashboard, Settings, LogOut, GitFork, Menu, X } from 'lucide-react';
-import useAuthStore from '../store/authStore';
+import { GitBranch, LayoutDashboard, Network, Settings, Shield, LogOut, Menu, X, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
+import useAuthStore, { isAdmin } from '../store/authStore';
+import { useT } from '../i18n';
 
-const navItems = [
-  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/trees', icon: TreePine, label: 'My Trees' },
-  { to: '/settings', icon: Settings, label: 'Settings' },
+const baseItems = [
+  { to: '/dashboard', icon: LayoutDashboard, labelKey: 'nav.dashboard' },
+  { to: '/trees', icon: GitBranch, labelKey: 'nav.trees' },
+  { to: '/connect', icon: Network, labelKey: 'nav.connect' },
 ];
 
 export default function Sidebar() {
-  const { user, logout } = useAuthStore();
+  const t = useT();
+  const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
-  const [isOpen, setIsOpen] = useState(false);
+  const [open, setOpen] = useState(false);
 
-  const handleLogout = () => {
-    logout();
-    toast.success('Logged out');
+  useEffect(() => {
+    const toggle = () => setOpen((v) => !v);
+    const close = () => setOpen(false);
+    window.addEventListener('kinmap:toggle-sidebar', toggle);
+    window.addEventListener('kinmap:close-sidebar', close);
+    return () => {
+      window.removeEventListener('kinmap:toggle-sidebar', toggle);
+      window.removeEventListener('kinmap:close-sidebar', close);
+    };
+  }, []);
+
+  const items = isAdmin({ user }) ? [...baseItems, { to: '/admin', icon: Shield, labelKey: 'nav.admin' }] : baseItems;
+  items.push({ to: '/settings', icon: Settings, labelKey: 'nav.settings' });
+
+  const handleLogout = async () => {
+    await logout();
+    toast.success(t('common.signedOut'));
     navigate('/');
-    setIsOpen(false);
+    setOpen(false);
   };
 
-  const handleNavClick = () => setIsOpen(false);
+  const close = () => setOpen(false);
 
   return (
     <>
-      {/* Mobile Menu Button */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="mobile-menu-btn fixed top-4 left-4 z-50 p-2 rounded-xl"
-        style={{ background: 'rgba(10,10,18,0.9)', border: '1px solid rgba(59,130,246,0.2)' }}
-      >
-        {isOpen ? <X size={24} color="#3b82f6" /> : <Menu size={24} color="#3b82f6" />}
-      </button>
-
-      {/* Mobile Overlay */}
+      {/* Mobile overlay */}
       <AnimatePresence>
-        {isOpen && (
-          <motion.div
+        {open && (
+          <motion.button
+            type="button"
+            aria-label={t('nav.closeNavigation')}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-30 bg-black/50 lg:hidden"
-            onClick={() => setIsOpen(false)}
+            onClick={close}
+            className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm lg:hidden"
           />
         )}
       </AnimatePresence>
 
-      {/* Sidebar */}
-      <motion.aside
-        initial={{ x: -80, opacity: 0 }}
-        animate={{ x: isOpen ? 0 : -80, opacity: isOpen ? 1 : 0 }}
-        className="fixed left-0 top-0 h-full w-64 z-20 flex flex-col lg:relative lg:translate-x-0 lg:opacity-100"
-        style={{
-          background: 'rgba(10,10,18,0.95)',
-          borderRight: '1px solid rgba(59,130,246,0.12)',
-          backdropFilter: 'blur(20px)',
-        }}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-[17rem] flex flex-col transition-transform duration-300 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
+        style={{ background: 'var(--sidebar-bg)', borderRight: '1px solid var(--sidebar-border)' }}
+        aria-label="Main navigation"
       >
-      {/* Logo */}
-      <div className="p-6 border-b" style={{ borderColor: 'rgba(59,130,246,0.12)' }}>
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' }}>
-            <TreePine size={18} color="#fff" />
-          </div>
-          <span className="text-xl font-bold" style={{ fontFamily: 'Cinzel, serif', color: '#3b82f6' }}>Tree-Map</span>
-        </div>
-      </div>
-
-      {/* User info */}
-      <div className="p-4 mx-4 mt-4 rounded-xl" style={{ background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.1)' }}>
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold" style={{ background: 'linear-gradient(135deg, #3b82f6, #7c3aed)', color: '#fff' }}>
-            {user?.name?.[0]?.toUpperCase()}
-          </div>
-          <div>
-            <p className="text-sm font-medium" style={{ color: '#e8e8f0' }}>{user?.name}</p>
-            <p className="text-xs" style={{ color: '#8888aa' }}>{user?.email}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Navigation */}
-      <nav className="flex-1 p-4 space-y-1 mt-2">
-        {navItems.map(({ to, icon: Icon, label }) => (
-          <NavLink key={to} to={to} onClick={handleNavClick}>
-            {({ isActive }) => (
-              <motion.div
-                whileHover={{ x: 4 }}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer transition-all"
-                style={{
-                  background: isActive ? 'rgba(59,130,246,0.12)' : 'transparent',
-                  border: isActive ? '1px solid rgba(59,130,246,0.2)' : '1px solid transparent',
-                  color: isActive ? '#3b82f6' : '#8888aa',
-                }}
-              >
-                <Icon size={18} />
-                <span className="text-sm font-medium">{label}</span>
-              </motion.div>
-            )}
+        <div className="h-16 flex items-center justify-between px-5 border-b border-[var(--glass-border)]">
+          <NavLink to="/dashboard" onClick={close} className="flex items-center gap-3" aria-label={t('nav.dashboardHome')}>
+            <span className="w-9 h-9 rounded-2xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #3b82f6, #a78bfa)', boxShadow: '0 0 20px rgba(59,130,246,.35)' }}>
+              <GitBranch size={19} color="#061024" />
+            </span>
+            <span className="text-xl font-bold text-gradient" style={{ fontFamily: 'Cinzel, serif' }}>KinMap</span>
           </NavLink>
-        ))}
-      </nav>
+          <button type="button" onClick={close} className="p-2 rounded-xl muted-text hover:text-[var(--text-strong)] lg:hidden" aria-label={t('nav.closeMenu')}>
+            <X size={18} />
+          </button>
+        </div>
 
-      {/* Footer actions */}
-      <div className="p-4 space-y-2 border-t" style={{ borderColor: 'rgba(59,130,246,0.12)' }}>
-        <a href="https://github.com/vvraju56" target="_blank" rel="noreferrer"
-          className="flex items-center gap-3 px-4 py-2 rounded-xl text-sm transition-colors"
-          style={{ color: '#8888aa' }}>
-          <GitFork size={16} />
-          <span>GitHub</span>
-        </a>
-        <motion.button
-          whileHover={{ x: 4 }}
-          onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-4 py-2 rounded-xl text-sm transition-colors"
-          style={{ color: '#8888aa' }}
-        >
-          <LogOut size={16} />
-          <span>Sign out</span>
-        </motion.button>
-      </div>
-    </motion.aside>
+        <div className="px-4 mt-5">
+          <div className="glass p-3 flex items-center gap-3">
+            <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0" style={{ background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', color: '#fff' }}>
+              {user?.name?.[0]?.toUpperCase() || 'K'}
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold truncate">{user?.name || t('nav.kinmapUser')}</p>
+              <p className="text-[11px] muted-text truncate">{user?.email || t('nav.signedIn')}</p>
+            </div>
+          </div>
+        </div>
+
+        <nav className="flex-1 px-3 mt-6 space-y-1 overflow-y-auto">
+          <p className="px-3 pb-2 text-[10px] uppercase tracking-[.18em] muted-text">{t('nav.workspace')}</p>
+          {items.map(({ to, icon: Icon, labelKey }) => {
+            const label = t(labelKey);
+            return (
+              <NavLink key={to} to={to} onClick={close} aria-label={label}>
+                {({ isActive }) => (
+                  <motion.span
+                    whileHover={{ x: 3 }}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${isActive ? 'text-[var(--text-strong)]' : 'muted-text hover:text-[var(--text-strong)]'}`}
+                    style={isActive ? { background: 'linear-gradient(90deg, rgba(59,130,246,.2), rgba(167,139,250,.08))', border: '1px solid rgba(59,130,246,.36)', boxShadow: '0 0 20px rgba(59,130,246,.12)' } : { border: '1px solid transparent' }}
+                  >
+                    <Icon size={17} color={isActive ? '#3b82f6' : undefined} />
+                    <span>{label}</span>
+                  </motion.span>
+                )}
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        <div className="p-4 border-t border-[var(--glass-border)] space-y-2">
+          <div className="glass p-3 flex items-start gap-2">
+            <Sparkles size={15} color="var(--accent)" className="mt-0.5 shrink-0" />
+            <p className="text-[11px] muted-text">{t('nav.tip')} <strong className="text-[var(--text-strong)]">{t('nav.tipStrong')}</strong> {t('nav.tipRest')}</p>
+          </div>
+          <button type="button" onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm muted-text hover:text-[var(--text-strong)] hover:bg-[var(--subtle-bg)] transition-colors" aria-label={t('common.signOut')}>
+            <LogOut size={17} />
+            <span>{t('common.signOut')}</span>
+          </button>
+        </div>
+      </aside>
     </>
+  );
+}
+
+export function MobileMenuButton() {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new Event('kinmap:toggle-sidebar'))}
+      className="lg:hidden p-2.5 rounded-xl glass text-[var(--text-strong)]"
+      aria-label={t('nav.openNavigation')}
+    >
+      <Menu size={19} />
+    </button>
   );
 }

@@ -1,0 +1,197 @@
+{
+  "name": "phase-14-security",
+  "counts": {
+    "PASS": 15
+  },
+  "executed": 15,
+  "results": [
+    {
+      "id": "SEC-001",
+      "label": "CORS reflects the allowed FRONTEND_URL origin and rejects an unexpected origin",
+      "status": "PASS",
+      "expected": "allowed=http://localhost:5173 reflected; evil origin not reflected",
+      "actual": "allowed=http://localhost:5173, evil=null",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SEC-002",
+      "label": "production JWT secret fails closed when JWT_SECRET is missing",
+      "status": "PASS",
+      "expected": "non-zero exit and JWT_SECRET configuration error on stderr",
+      "actual": "exit=1, stderr=V:\\work\\fullstack\\Tree-Map-FullProject\\backend\\utils\\jwtSecret.js:14\r\n    throw new Error('JWT_SECRET must be set to at least 16 characters in production');\r\n    ^\r\n\r\nError: JWT_SECRET must be set to at least 16 characters in production\r\n  ",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SEC-003",
+      "label": "SQL injection strings in q/name fields are parameterized and leave no DB damage",
+      "status": "PASS",
+      "expected": "search HTTP 200/400, create accepted or rejected cleanly, people table intact",
+      "actual": "search=200, create=201, peopleRows=1, sqlError=false",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SEC-004",
+      "label": "XSS payload in a person name is escaped/sanitized in API responses and exports",
+      "status": "PASS",
+      "expected": "no raw <script> in the people API response or PDF export bytes",
+      "actual": "create=201, apiRawScript=false, apiEscaped=false, pdfRawScript=false, pdfStatus=200",
+      "detail": "PDF export raw script=false; API raw script=false; escaped entity present=false",
+      "evidence": "probe=<script>alert('mx0bzf8d-cdb0f7')</script>",
+      "files": [],
+      "fix": "",
+      "retest": "node scripts/qa/phase-14-security.mjs"
+    },
+    {
+      "id": "SEC-005",
+      "label": "global REST limiter honors GENERAL_RATE_LIMIT (source inspection; no shared bucket exhaustion)",
+      "status": "PASS",
+      "expected": "server.js derives generalLimiter.limit from GENERAL_RATE_LIMIT when >= 1",
+      "actual": "override logic present in backend/server.js",
+      "detail": "",
+      "evidence": "Behavioral exhaustion is intentionally skipped to avoid poisoning the shared dev rate-limit bucket.",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SEC-006",
+      "label": "multipart upload above 10MB is rejected with 400/413",
+      "status": "PASS",
+      "expected": "HTTP 400 or 413 for a >10MB multipart body",
+      "actual": "HTTP 413 (Import file is too large (max 10 MB)), bytes=10485987",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SEC-007",
+      "label": "secrets are absent from API responses and export payloads",
+      "status": "PASS",
+      "expected": "no credential keys or secret literals in responses/export",
+      "actual": "keys=none, literals=none",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SEC-008",
+      "label": "upload path traversal / invalid MIME is rejected",
+      "status": "PASS",
+      "expected": "HTTP 400 with an explicit filename/MIME validation message",
+      "actual": "HTTP 400 (Import file must be a .json or .kinmap file)",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SEC-009",
+      "label": "token revocation and expired-token rejection are enforced",
+      "status": "PASS",
+      "expected": "logout 200; revoked and expired tokens both 401",
+      "actual": "logout=200, revoked=401, expired=401",
+      "detail": "",
+      "evidence": "JWT_SECRET configured locally=true",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SEC-010",
+      "label": "suspended user cannot access protected routes",
+      "status": "PASS",
+      "expected": "admin suspends account; /auth/me → 401 \"This account is suspended\"",
+      "actual": "update=200, me=401 (This account is suspended)",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SEC-011",
+      "label": "tree permission escalation via body role/admin fields is ignored",
+      "status": "PASS",
+      "expected": "viewer write attempts denied; grants and owner unchanged",
+      "actual": "accept=200, member=403, tree=403, grants=1, ownerChanged=false",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SEC-012",
+      "label": "raw invite token is not stored in Neon; only its hash is",
+      "status": "PASS",
+      "expected": "one invite row with token_hash = sha256(raw) and no raw token column/value",
+      "actual": "invite=201, row=1, hashMatch=true, rawStored=false, rawColumn=false",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SEC-013",
+      "label": "repeated tree-link deletion returns 404 with no second realtime/audit side effect",
+      "status": "PASS",
+      "expected": "first DELETE 200 + tree:changed, second DELETE 404 with no tree:changed/audit row and zero links",
+      "actual": "{\"join\":true,\"linkCreate\":201,\"firstUnlink\":200,\"firstNotice\":\"tree.unlinked\",\"secondUnlink\":404,\"secondMessage\":\"Tree link not found\",\"unexpectedNotice\":false,\"remainingLinks\":0,\"auditBefore\":1,\"auditAfter\":1}",
+      "detail": "",
+      "evidence": "treeA=FibCRXCDiPR9NlexnhxTy; treeB=0rnxv635sbUXIxrlcdpt9",
+      "files": [
+        "backend/controllers/treeLinkController.js",
+        "backend/repositories/NeonRepository.js"
+      ],
+      "fix": "Return 404 when no link row was deleted and emit only after a real deletion.",
+      "retest": "node scripts/qa/phase-14-security.mjs"
+    },
+    {
+      "id": "SEC-014",
+      "label": "repeated invite revocation returns 409 with no second realtime/audit side effect",
+      "status": "PASS",
+      "expected": "first DELETE 200 + tree:changed, second DELETE 409 with no tree:changed/audit row, status revoked",
+      "actual": "{\"inviteCreate\":201,\"firstRevoke\":200,\"firstNotice\":\"invite.revoked\",\"secondRevoke\":409,\"secondMessage\":\"This invitation has already been revoked\",\"unexpectedNotice\":false,\"storedStatus\":\"revoked\",\"auditBefore\":1,\"auditAfter\":1}",
+      "detail": "",
+      "evidence": "inviteId=Fj8QqKFv7Y8691zFc9kZU; treeId=FibCRXCDiPR9NlexnhxTy",
+      "files": [
+        "backend/controllers/invitationController.js"
+      ],
+      "fix": "Return 409 with a clear message and skip audit/realtime when no invite state changed.",
+      "retest": "node scripts/qa/phase-14-security.mjs"
+    },
+    {
+      "id": "SEC-015",
+      "label": "repeated collaborator removal returns 404 with no second realtime/audit/notification",
+      "status": "PASS",
+      "expected": "first DELETE 200 with tree/user events, second DELETE 404 with no events/audit row and zero grants",
+      "actual": "{\"accept\":200,\"join\":true,\"firstRemoval\":200,\"treeNotice\":\"collaborator.removed\",\"userNotice\":true,\"secondRemoval\":404,\"secondMessage\":\"Collaborator not found\",\"unexpectedTreeNotice\":false,\"unexpectedUserNotice\":false,\"remainingGrants\":0,\"auditBefore\":1,\"auditAfter\":1}",
+      "detail": "",
+      "evidence": "treeId=FibCRXCDiPR9NlexnhxTy; userId=Brm69FPymsIjEEfHEdhzl",
+      "files": [
+        "backend/controllers/invitationController.js",
+        "backend/repositories/NeonRepository.js"
+      ],
+      "fix": "Verify the grant and affected rows before auditing, revoking sockets or notifying.",
+      "retest": "node scripts/qa/phase-14-security.mjs"
+    }
+  ]
+}

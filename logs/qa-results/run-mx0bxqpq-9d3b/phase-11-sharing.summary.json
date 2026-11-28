@@ -1,0 +1,233 @@
+{
+  "name": "phase-11-sharing",
+  "counts": {
+    "PASS": 18
+  },
+  "executed": 18,
+  "results": [
+    {
+      "id": "SHARE-001",
+      "label": "invite returns 201 with inviteUrl; only its hash is stored in Neon",
+      "status": "PASS",
+      "expected": "HTTP 201, copyable inviteUrl containing the token, token absent from invite body, SHA-256 hash in tree_invitations",
+      "actual": "{\"http\":201,\"inviteUrlPresent\":true,\"tokenAbsentFromInviteBody\":true,\"hashMatches\":true}",
+      "detail": "",
+      "evidence": "inviteId=W4XcN1qpjnsxJEJBnKsLl; tokenHash=439bde0b2086702b",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-002",
+      "label": "invite preview works with the token and no authentication",
+      "status": "PASS",
+      "expected": "HTTP 200 with treeId, invited email, role and tree title; no Bearer header sent",
+      "actual": "{\"http\":200,\"treeMatches\":true,\"emailMatches\":true,\"role\":\"viewer\"}",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-003",
+      "label": "accepting an invite marks it accepted and writes matching grants atomically",
+      "status": "PASS",
+      "expected": "HTTP 200, invite accepted, tree_permissions exactly [\"tree.view\"]",
+      "actual": "{\"http\":200,\"inviteStatus\":\"accepted\",\"inviteUserIdMatches\":true,\"grants\":[\"tree.view\"]}",
+      "detail": "",
+      "evidence": "inviteId=W4XcN1qpjnsxJEJBnKsLl; treeId=LD29iMRWx-BgQJOeHNMKn",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-004",
+      "label": "viewer can read the tree but cannot add people or download an export",
+      "status": "PASS",
+      "expected": "200 read, 403 member create, 403 export; no person.create/tree.download grant",
+      "actual": "{\"read\":200,\"memberCreate\":403,\"export\":403}",
+      "detail": "",
+      "evidence": "viewerGrants=tree.view",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-005",
+      "label": "editor can add people but cannot publish or invite on someone else’s tree",
+      "status": "PASS",
+      "expected": "201 member, 200 export, 403 publish, 403 invite; editor grants include edit/download but not publish/invite.manage",
+      "actual": "{\"accepted\":200,\"memberCreate\":201,\"export\":200,\"publish\":403,\"invite\":403,\"missingRestrictedGrants\":[\"tree.publish\",\"invite.manage\"]}",
+      "detail": "",
+      "evidence": "editorGrants=person.create,person.delete,person.edit,relationship.edit,tree.download,tree.edit,tree.view,unknown.manage",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-006",
+      "label": "co-owner can add people, invite collaborators and publish",
+      "status": "PASS",
+      "expected": "201 member, 201 invite, 200 publish; all co-owner grants present in Neon",
+      "actual": "{\"accepted\":200,\"memberCreate\":201,\"invite\":201,\"publish\":200,\"missingGrants\":[]}",
+      "detail": "",
+      "evidence": "coOwnerGrants=invite.manage,person.create,person.delete,person.edit,relationship.edit,tree.download,tree.edit,tree.publish,tree.upload,tree.view,unknown.manage",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-014",
+      "label": "tree-scoped grants (tree.download, tree.publish, invite.manage) are enforced",
+      "status": "PASS",
+      "expected": "viewer denied tree.download, editor allowed; editor denied publish+invite.manage, co-owner allowed",
+      "actual": "{\"download\":{\"viewer\":403,\"editor\":200},\"publish\":{\"editor\":403,\"coOwner\":200},\"inviteManage\":{\"editor\":403,\"coOwner\":201}}",
+      "detail": "",
+      "evidence": "tree.upload has no treeId on POST /trees/import (account-wide route); assertions cover the other three tree-scoped grants",
+      "files": [],
+      "fix": "If tree-scoped upload must be asserted, expose a treeId-bearing upload endpoint.",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-007",
+      "label": "revoked invite token fails preview and acceptance",
+      "status": "PASS",
+      "expected": "200 revoke, row status=revoked, 409 preview + 409 accept with revoked message",
+      "actual": "{\"revoke\":200,\"storedStatus\":\"revoked\",\"preview\":{\"http\":409,\"message\":\"This invitation has already been revoked\"},\"accept\":{\"http\":409,\"message\":\"This invitation has already been revoked\"}}",
+      "detail": "",
+      "evidence": "inviteId=FZrqkSbESs-GxdoUNaq8F; tokenHash=69157cb63e966ce7",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-016",
+      "label": "repeated invite revocation returns conflict without a second audit write",
+      "status": "PASS",
+      "expected": "HTTP 409 \"already been revoked\", status still revoked, exactly one invite_revoked audit row",
+      "actual": "{\"http\":409,\"message\":\"This invitation has already been revoked\",\"storedStatus\":\"revoked\",\"auditBefore\":1,\"auditAfter\":1}",
+      "detail": "",
+      "evidence": "inviteId=FZrqkSbESs-GxdoUNaq8F; tokenHash=69157cb63e966ce7",
+      "files": [
+        "backend/controllers/invitationController.js"
+      ],
+      "fix": "Use the affected-row result and reject non-pending invites before auditing or emitting.",
+      "retest": "node scripts/qa/phase-11-sharing.mjs"
+    },
+    {
+      "id": "SHARE-008",
+      "label": "collaborator role update changes stored permissions and effective access",
+      "status": "PASS",
+      "expected": "200 PATCH, new editor grants in Neon, former viewer can now add a person",
+      "actual": "{\"patch\":200,\"memberCreate\":201,\"missingGrants\":[]}",
+      "detail": "",
+      "evidence": "userId=OyhAgKz1zlERjdcIUUbMS; grants=person.create,person.delete,person.edit,relationship.edit,tree.download,tree.edit,tree.view,unknown.manage",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-009",
+      "label": "removing a collaborator revokes all tree access",
+      "status": "PASS",
+      "expected": "200 removal, zero tree_permissions rows, 403 read and 403 write with the old token",
+      "actual": "{\"removal\":200,\"remainingGrants\":[],\"read\":403,\"write\":403}",
+      "detail": "",
+      "evidence": "userId=iaONqqgBxwZM7VstdkA69",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-017",
+      "label": "repeated collaborator removal returns 404 without a second audit write",
+      "status": "PASS",
+      "expected": "HTTP 404 \"Collaborator not found\", zero grants, exactly one collaborator.removed audit row",
+      "actual": "{\"http\":404,\"message\":\"Collaborator not found\",\"grants\":[],\"auditBefore\":1,\"auditAfter\":1}",
+      "detail": "",
+      "evidence": "treeId=LD29iMRWx-BgQJOeHNMKn; userId=iaONqqgBxwZM7VstdkA69",
+      "files": [
+        "backend/controllers/invitationController.js",
+        "backend/repositories/NeonRepository.js"
+      ],
+      "fix": "Verify the grant exists and require a real affected-row result before auditing or notifying.",
+      "retest": "node scripts/qa/phase-11-sharing.mjs"
+    },
+    {
+      "id": "SHARE-010",
+      "label": "public share generates a slug and tree/people/relationships/analyze work anonymously",
+      "status": "PASS",
+      "expected": "slug in public_shares and four anonymous 200 responses with the isolated rows",
+      "actual": "{\"publish\":200,\"slugPresent\":true,\"tree\":200,\"people\":200,\"relationships\":200,\"analyze\":200}",
+      "detail": "",
+      "evidence": "treeId=BxTYiStnkzX1-dbf6EFr-; slug=qa11-public-tree-mx0bz7x4-969b47-03aac9",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-011",
+      "label": "public share routes are read-only",
+      "status": "PASS",
+      "expected": "POST to public tree/people paths returns 404 or 405 and inserts no people",
+      "actual": "{\"postTree\":404,\"postPeople\":404,\"peopleBefore\":2,\"peopleAfter\":2}",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-012",
+      "label": "cross-tree search without a stored tree link is denied with the exact message",
+      "status": "PASS",
+      "expected": "HTTP 403 with \"These family trees are not linked. Link them before searching across trees.\"",
+      "actual": "{\"http\":403,\"message\":\"These family trees are not linked. Link them before searching across trees.\"}",
+      "detail": "",
+      "evidence": "treeA=BxTYiStnkzX1-dbf6EFr-; treeB=EpDmG1VJNnnAhnlx81PaP",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-013",
+      "label": "creating a tree link enables cross-tree search",
+      "status": "PASS",
+      "expected": "201 link, one tree_links row, 200 cross-tree analysis result",
+      "actual": "{\"link\":201,\"rows\":1,\"search\":200,\"hasResult\":true}",
+      "detail": "",
+      "evidence": "treeA=BxTYiStnkzX1-dbf6EFr-; treeB=EpDmG1VJNnnAhnlx81PaP",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-018",
+      "label": "repeated tree-link deletion returns 404 without a second audit write",
+      "status": "PASS",
+      "expected": "first DELETE 200, second DELETE 404 \"Tree link not found\", zero links, one tree.unlinked audit row",
+      "actual": "{\"firstStatus\":200,\"repeatStatus\":404,\"repeatMessage\":\"Tree link not found\",\"remainingLinks\":0,\"auditBeforeRepeat\":1,\"auditAfterRepeat\":1}",
+      "detail": "",
+      "evidence": "treeA=BxTYiStnkzX1-dbf6EFr-; treeB=EpDmG1VJNnnAhnlx81PaP",
+      "files": [
+        "backend/controllers/treeLinkController.js",
+        "backend/repositories/NeonRepository.js"
+      ],
+      "fix": "Require a real affected-row result before auditing or emitting tree.unlinked.",
+      "retest": "node scripts/qa/phase-11-sharing.mjs"
+    },
+    {
+      "id": "SHARE-015",
+      "label": "invite expiry is enforced after directly moving expires_at into the past",
+      "status": "PASS",
+      "expected": "409 preview + 409 accept, both with \"This invitation has expired\"",
+      "actual": "{\"preview\":{\"http\":409,\"message\":\"This invitation has expired\"},\"accept\":{\"http\":409,\"message\":\"This invitation has expired\"}}",
+      "detail": "",
+      "evidence": "inviteId=UynX1UsvYf4LykcAmPlpS; tokenHash=9520a3d97eb6c1dc",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    }
+  ]
+}

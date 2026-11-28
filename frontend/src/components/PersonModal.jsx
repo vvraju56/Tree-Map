@@ -1,263 +1,244 @@
-import { useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Upload, Image } from 'lucide-react';
+import { X, Upload, Image as ImageIcon, UserRound, Mars, Venus, Sparkles, AlertCircle } from 'lucide-react';
+import api, { apiErrorMessage } from '../services/api';
 
-const GENDERS = ['male', 'female'];
+function formFromPerson(person) {
+  return {
+    originalName: person?.originalName || '',
+    nickname: person?.nickname || '',
+    gender: person?.gender || '',
+    birthDate: person?.birthDate ? String(person.birthDate).slice(0, 10) : '',
+    birthOrder: person?.birthOrder ?? '',
+    instagramUsername: person?.instagramUsername || '',
+    photo: person?.photo || '',
+    notes: person?.notes || '',
+    phone: person?.contact?.phone || person?.phone || '',
+    email: person?.contact?.email || person?.email || '',
+  };
+}
 
-const defaultPerson = {
-  name: '',
-  gender: 'male',
-  birthDate: '',
-  deathDate: '',
-  photo: '',
-  notes: '',
-  phone: '',
-  email: '',
-};
+export default function PersonModal({ isOpen, onClose, onSave, editPerson = null, saving = false, treeId = null }) {
+  const [form, setForm] = useState(() => formFromPerson(editPerson));
+  const [error, setError] = useState('');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoMode, setPhotoMode] = useState('url');
+  const modalRef = useRef(null);
+  const firstInputRef = useRef(null);
 
-export default function PersonModal({ isOpen, onClose, onSave, editPerson }) {
-  const [form, setForm] = useState(() => ({ ...defaultPerson, ...(editPerson || {}) }));
-  const [photoMode, setPhotoMode] = useState('url'); // 'url' or 'upload'
-  const fileInputRef = useRef(null);
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const timer = setTimeout(() => firstInputRef.current?.focus(), 80);
+    return () => clearTimeout(timer);
+  }, [isOpen]);
 
-  const handlePhotoUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setForm((prev) => ({ ...prev, photo: reader.result }));
-      };
-      reader.readAsDataURL(file);
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') { onClose(); return; }
+      if (e.key !== 'Tab' || !modalRef.current) return;
+      const focusable = modalRef.current.querySelectorAll('button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])');
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const handlePhoto = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setError('Choose a PNG, JPEG or WebP image.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) { setError('Photo must be smaller than 5 MB'); return; }
+    if (!treeId) { setError('Open the tree before uploading a photo.'); return; }
+
+    setError('');
+    setUploadingPhoto(true);
+    const reader = new FileReader();
+    reader.onerror = () => {
+      setUploadingPhoto(false);
+      setError('The image could not be read. Try another file.');
+    };
+    reader.onload = async () => {
+      try {
+        const { data } = await api.post('/members/photo', { treeId, dataUrl: String(reader.result) });
+        if (!data?.url) throw new Error('The upload did not return an image URL');
+        setForm((f) => ({ ...f, photo: data.url }));
+      } catch (uploadError) {
+        setError(apiErrorMessage(uploadError, 'Photo upload failed.'));
+      } finally {
+        setUploadingPhoto(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const removePhoto = async () => {
+    const previousUrl = form.photo;
+    setForm((f) => ({ ...f, photo: '' }));
+    if (!editPerson?.id || !previousUrl || !previousUrl.startsWith('https://storage.googleapis.com/')) return;
+    try {
+      await api.delete(`/members/${editPerson.id}/photo`);
+    } catch (removeError) {
+      setForm((f) => ({ ...f, photo: previousUrl }));
+      setError(apiErrorMessage(removeError, 'The photo could not be removed.'));
     }
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.name.trim()) return;
-    onSave(form);
-    onClose();
+    if (!editPerson && !form.originalName.trim() && !form.nickname.trim()) {
+      setError('Add an original name or a nickname so this person can be found.');
+      firstInputRef.current?.focus();
+      return;
+    }
+    if (editPerson?.isUnknown && !form.originalName.trim() && !form.nickname.trim()) {
+      setError('Enter a real name to identify this unknown person.');
+      return;
+    }
+    const payload = {
+      ...form,
+      originalName: form.originalName.trim(),
+      nickname: form.nickname.trim(),
+      instagramUsername: form.instagramUsername.replace(/^@/, '').trim().toLowerCase(),
+      birthOrder: form.birthOrder === '' ? null : Number(form.birthOrder),
+      contact: { phone: form.phone.trim(), email: form.email.trim() },
+    };
+    delete payload.phone;
+    delete payload.email;
+    if (editPerson) {
+      payload.isUnknown = false;
+      payload.unknownKind = null;
+    }
+    onSave(payload);
   };
 
-  const input = 'w-full px-4 py-2.5 rounded-xl text-sm outline-none transition-all';
-  const inputStyle = {
-    background: 'rgba(255,255,255,0.05)',
-    border: '1px solid rgba(59,130,246,0.2)',
-    color: '#e8e8f0',
-  };
+  const genderOptions = [
+    { value: 'male', label: 'Male', icon: Mars },
+    { value: 'female', label: 'Female', icon: Venus },
+    { value: 'other', label: 'Other', icon: UserRound },
+    { value: '', label: 'Prefer not to say', icon: UserRound },
+  ];
 
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <motion.button type="button" aria-label="Close dialog" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-black/75 backdrop-blur-md" onClick={onClose} />
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0"
-            style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }}
-            onClick={onClose}
-          />
-          <motion.div
-            initial={{ scale: 0.9, opacity: 0, y: 20 }}
-            animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.9, opacity: 0, y: 20 }}
-            className="relative w-full max-w-md rounded-2xl p-6 z-10"
-            style={{
-              background: 'rgba(14,14,24,0.98)',
-              border: '1px solid rgba(59,130,246,0.2)',
-              boxShadow: '0 24px 64px rgba(0,0,0,0.6)',
-            }}
+            ref={modalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={editPerson ? 'Edit person' : 'Add person'}
+            initial={{ opacity: 0, y: 34, scale: .97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24, scale: .98 }}
+            transition={{ type: 'spring', stiffness: 280, damping: 26 }}
+            className="relative w-full sm:max-w-2xl max-h-[94vh] overflow-y-auto glass-card rounded-t-3xl sm:rounded-3xl p-5 sm:p-7"
           >
-            <div className="flex items-center justify-between mb-6">
-              <h2 style={{ fontFamily: 'Cinzel', fontSize: 18, color: '#3b82f6' }}>
-                {editPerson ? 'Edit Person' : 'Add Person'}
-              </h2>
-              <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10" style={{ color: '#8888aa' }}>
-                <X size={18} />
-              </button>
+            <div className="flex items-start justify-between mb-5">
+              <div>
+                <h2 className="text-xl font-semibold text-gradient">{editPerson ? 'Edit person' : 'Add a person'}</h2>
+                <p className="text-xs muted-text mt-1">{editPerson ? 'Update the details for this family member.' : 'Build your family story, one person at a time.'}</p>
+              </div>
+              <button type="button" onClick={onClose} className="p-2 rounded-xl muted-text hover:text-white hover:bg-white/10" aria-label="Close"><X size={18} /></button>
             </div>
 
+            {editPerson?.isUnknown && (
+              <div className="mb-4 flex items-start gap-2 p-3 rounded-xl text-xs" style={{ background: 'rgba(59,130,246,.1)', border: '1px dashed rgba(59,130,246,.45)' }}>
+                <Sparkles size={15} color="#3b82f6" className="shrink-0 mt-0.5" />
+                <p className="muted-text">This is an <strong className="text-white">Unknown</strong> placeholder. Adding a real name keeps its ID and every existing relationship.</p>
+              </div>
+            )}
+
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Full Name */}
-              <div>
-                <label className="text-xs mb-1.5 block" style={{ color: '#e8e8f0' }}>Full Name <span style={{ color: '#ef4444' }}>*</span></label>
-                <input
-                  className={input}
-                  style={inputStyle}
-                  placeholder="e.g. VishnuRaju"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  required
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="label-dark">Original name</label>
+                  <input ref={firstInputRef} className="input-dark" value={form.originalName} onChange={set('originalName')} placeholder="Full original name" aria-label="Original name" />
+                </div>
+                <div>
+                  <label className="label-dark">Nickname</label>
+                  <input className="input-dark" value={form.nickname} onChange={set('nickname')} placeholder="Family nickname" aria-label="Nickname" />
+                </div>
               </div>
 
-              {/* Gender - Permanent */}
               <div>
-                <label className="text-xs mb-1.5 block" style={{ color: '#e8e8f0' }}>Gender <span style={{ color: '#ef4444' }}>*</span></label>
-                <div className="flex gap-2">
-                  {GENDERS.map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => setForm({ ...form, gender: g })}
-                      className="flex-1 py-2.5 rounded-xl text-sm capitalize transition-all font-medium"
-                      style={{
-                        background: form.gender === g ? 'rgba(59,130,246,0.25)' : 'rgba(255,255,255,0.04)',
-                        border: `1px solid ${form.gender === g ? '#3b82f6' : 'rgba(59,130,246,0.15)'}`,
-                        color: form.gender === g ? '#3b82f6' : '#8888aa',
-                      }}
-                    >
-                      {g}
+                <label className="label-dark">Gender</label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {genderOptions.map(({ value, label, icon: Icon }) => (
+                    <button key={label} type="button" onClick={() => setForm((f) => ({ ...f, gender: value }))} className="btn-ghost !justify-center !px-2 !text-xs" style={form.gender === value ? { background: 'rgba(59,130,246,.18)', borderColor: 'rgba(59,130,246,.5)', color: '#fff' } : undefined} aria-pressed={form.gender === value}>
+                      <Icon size={14} /> {label}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Birth Year */}
-              <div>
-                <label className="text-xs mb-1.5 block" style={{ color: '#e8e8f0' }}>Birth Year</label>
-                <input
-                  className={input}
-                  style={inputStyle}
-                  placeholder="e.g. 1985"
-                  value={form.birthDate}
-                  onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
-                />
-              </div>
-
-              {/* Death Year */}
-              <div>
-                <label className="text-xs mb-1.5 block" style={{ color: '#e8e8f0' }}>Death Year</label>
-                <input
-                  className={input}
-                  style={inputStyle}
-                  placeholder="e.g. 2020"
-                  value={form.deathDate}
-                  onChange={(e) => setForm({ ...form, deathDate: e.target.value })}
-                />
-              </div>
-
-              {/* Photo - Upload or Link */}
-              <div>
-                <label className="text-xs mb-1.5 block" style={{ color: '#e8e8f0' }}>Photo</label>
-                <div className="flex gap-2 mb-2">
-                  <button
-                    type="button"
-                    onClick={() => setPhotoMode('upload')}
-                    className="flex-1 py-2 rounded-xl text-xs font-medium transition-all flex items-center justify-center gap-2"
-                    style={{
-                      background: photoMode === 'upload' ? 'rgba(59,130,246,0.25)' : 'rgba(255,255,255,0.04)',
-                      border: `1px solid ${photoMode === 'upload' ? '#3b82f6' : 'rgba(59,130,246,0.15)'}`,
-                      color: photoMode === 'upload' ? '#3b82f6' : '#8888aa',
-                    }}
-                  >
-                    <Upload size={14} /> Upload
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPhotoMode('url')}
-                    className="flex-1 py-2 rounded-xl text-xs font-medium transition-all flex items-center justify-center gap-2"
-                    style={{
-                      background: photoMode === 'url' ? 'rgba(59,130,246,0.25)' : 'rgba(255,255,255,0.04)',
-                      border: `1px solid ${photoMode === 'url' ? '#3b82f6' : 'rgba(59,130,246,0.15)'}`,
-                      color: photoMode === 'url' ? '#3b82f6' : '#8888aa',
-                    }}
-                  >
-                    <Image size={14} /> Link
-                  </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="label-dark">Date of birth</label>
+                  <input type="date" className="input-dark" value={form.birthDate} onChange={set('birthDate')} aria-label="Date of birth" />
                 </div>
-                
-                {photoMode === 'upload' ? (
-                  <div>
-                    <input
-                      type="file"
-                      ref={fileInputRef}
-                      accept="image/*"
-                      className="hidden"
-                      onChange={handlePhotoUpload}
-                    />
-                    <div 
-                      onClick={() => fileInputRef.current?.click()}
-                      className="w-full h-24 rounded-xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-all"
-                      style={{ 
-                        borderColor: form.photo ? '#3b82f6' : 'rgba(59,130,246,0.2)',
-                        background: 'rgba(255,255,255,0.02)'
-                      }}
-                    >
-                      {form.photo ? (
-                        <img src={form.photo} alt="Preview" className="h-20 w-auto object-cover rounded-lg" />
-                      ) : (
-                        <>
-                          <Upload size={20} style={{ color: '#8888aa' }} />
-                          <span className="text-xs mt-1" style={{ color: '#8888aa' }}>Click to upload</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
+                <div>
+                  <label className="label-dark">Birth order</label>
+                  <input type="number" min="1" className="input-dark" value={form.birthOrder} onChange={set('birthOrder')} placeholder="e.g. 2" aria-label="Birth order" />
+                </div>
+                <div>
+                  <label className="label-dark">Instagram username</label>
+                  <input className="input-dark" value={form.instagramUsername} onChange={set('instagramUsername')} placeholder="@username" aria-label="Instagram username" />
+                </div>
+                <div>
+                  <label className="label-dark">Phone</label>
+                  <input className="input-dark" value={form.phone} onChange={set('phone')} placeholder="+91 …" aria-label="Phone" />
+                </div>
+              </div>
+
+              <div>
+                <label className="label-dark">Email</label>
+                <input type="email" className="input-dark" value={form.email} onChange={set('email')} placeholder="name@example.com" aria-label="Email" />
+              </div>
+
+              <div>
+                <label className="label-dark">Profile photo</label>
+                <div className="flex gap-2 mb-2">
+                  <button type="button" className="btn-ghost !py-2 !text-xs" onClick={() => setPhotoMode('url')} style={photoMode === 'url' ? { borderColor: '#3b82f6', color: '#3b82f6' } : undefined}><ImageIcon size={14} /> Photo URL</button>
+                  <button type="button" className="btn-ghost !py-2 !text-xs" onClick={() => setPhotoMode('upload')} style={photoMode === 'upload' ? { borderColor: '#3b82f6', color: '#3b82f6' } : undefined}><Upload size={14} /> Upload file</button>
+                </div>
+                {photoMode === 'url' ? (
+                  <input className="input-dark" value={form.photo} onChange={set('photo')} placeholder="https://…" aria-label="Profile photo URL" />
                 ) : (
-                  <input
-                    className={input}
-                    style={inputStyle}
-                    placeholder="https://..."
-                    value={form.photo}
-                    onChange={(e) => setForm({ ...form, photo: e.target.value })}
-                  />
+                  <div className="flex items-center gap-3 p-3 rounded-xl" style={{ background: 'rgba(255,255,255,.04)', border: '1px dashed rgba(59,130,246,.35)' }}>
+                    <label className="flex items-center gap-3 flex-1 cursor-pointer" aria-label="Upload member photo">
+                      <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handlePhoto} disabled={uploadingPhoto} />
+                      {form.photo ? <img src={form.photo} alt="Selected profile preview" className="w-12 h-12 rounded-xl object-cover" /> : <Upload size={18} color="#3b82f6" />}
+                      <span className="text-xs muted-text">{uploadingPhoto ? 'Uploading…' : form.photo ? 'Change photo' : 'Choose an image (max 5 MB)'}</span>
+                    </label>
+                    {form.photo && (
+                      <button type="button" onClick={removePhoto} className="text-xs text-[#fca5a5] hover:text-white" aria-label="Remove photo">Remove</button>
+                    )}
+                  </div>
                 )}
               </div>
 
-              {/* Phone */}
               <div>
-                <label className="text-xs mb-1.5 block" style={{ color: '#e8e8f0' }}>Phone</label>
-                <input
-                  className={input}
-                  style={inputStyle}
-                  placeholder="+1 234 567"
-                  value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                />
+                <label className="label-dark">Notes</label>
+                <textarea className="input-dark resize-none" rows={3} value={form.notes} onChange={set('notes')} placeholder="Stories, memories, or anything worth remembering…" aria-label="Notes" />
               </div>
 
-              {/* Email */}
-              <div>
-                <label className="text-xs mb-1.5 block" style={{ color: '#e8e8f0' }}>Email</label>
-                <input
-                  className={input}
-                  style={inputStyle}
-                  placeholder="email@..."
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                />
-              </div>
+              {error && <p role="alert" className="flex items-center gap-2 text-xs text-[#fca5a5]"><AlertCircle size={14} /> {error}</p>}
 
-              {/* Notes */}
-              <div>
-                <label className="text-xs mb-1.5 block" style={{ color: '#e8e8f0' }}>Notes</label>
-                <textarea
-                  className={input}
-                  style={{ ...inputStyle, resize: 'none', height: 72 }}
-                  placeholder="Any additional notes..."
-                  value={form.notes}
-                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                />
-              </div>
-
-              {/* Buttons */}
               <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 py-2.5 rounded-xl text-sm transition-all"
-                  style={{ background: 'rgba(255,255,255,0.06)', color: '#8888aa', border: '1px solid rgba(255,255,255,0.1)' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2.5 rounded-xl text-sm font-medium transition-all"
-                  style={{ background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)', color: '#fff' }}
-                >
-                  {editPerson ? 'Update' : 'Add Person'}
-                </button>
+                <button type="button" onClick={onClose} className="btn-ghost flex-1">Cancel</button>
+                <button type="submit" className="btn-primary flex-1" disabled={saving || uploadingPhoto}>{uploadingPhoto ? 'Uploading…' : saving ? 'Saving…' : editPerson ? 'Save changes' : 'Add person'}</button>
               </div>
             </form>
           </motion.div>

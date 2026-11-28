@@ -1,0 +1,476 @@
+'use strict';
+
+/**
+ * KinMap export/import helpers.
+ * - `buildBackup` produces the authoritative .kinmap payload (never credentials).
+ * - `streamPdf` writes a simple, readable family report straight to a response.
+ * - `sanitizeImportPayload` validates and normalizes untrusted import data.
+ * - `previewImport` summarizes a payload without writing anything.
+ */
+
+const PDFDocument = require('pdfkit');
+const sharp = require('sharp');
+const { sanitize } = require('./validate');
+const { idOf } = require('./access');
+const { assertPhotoUrl } = require('./imageUpload');
+
+const MAX_PEOPLE = 5000;
+const MAX_RELATIONSHIPS = 20000;
+
+const PERSON_FIELDS = [
+  'originalName', 'nickname', 'displayName', 'instagramUsername', 'gender',
+  'birthDate', 'birthOrder', 'photo', 'notes', 'contact', 'position',
+  'isUnknown', 'unknownKind', 'verified',
+];
+const RELATIONSHIP_FIELDS = [
+  'relationshipType', 'parentRole', 'lineage', 'kind', 'verified',
+];
+const DANGEROUS_KEYS = new Set([
+  'password', 'passwordhash', 'token', 'secret', 'apikey', 'credentials',
+  'authorization', 'accesstoken', 'refreshtoken', 'firebase', 'privatekey',
+]);
+
+const toPlain = (doc) => (doc && typeof doc.toJSON === 'function' ? doc.toJSON() : { ...doc });
+const cleanString = (value, max = 500) => (value === null || value === undefined ? '' : String(value).slice(0, max));
+
+/** Presentation-only settings carried by an export. Never import sharing flags. */
+function sanitizeImportedSettings(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const allowed = {
+    showBirthDate: Boolean(value.showBirthDate),
+    showPhoto: value.showPhoto !== false,
+    theme: ['dark', 'light'].includes(value.theme) ? value.theme : 'dark',
+  };
+  return allowed;
+}
+
+function pick(source, fields) {
+  const out = {};
+  for (const field of fields) {
+    if (source[field] !== undefined) out[field] = source[field];
+  }
+  return out;
+}
+
+function stripCredentials(value, depth = 0) {
+  if (depth > 8 || value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((item) => stripCredentials(item, depth + 1));
+  const out = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (DANGEROUS_KEYS.has(key.toLowerCase().replace(/[.$]/g, ''))) continue;
+    out[key] = stripCredentials(item, depth + 1);
+  }
+  return out;
+}
+
+/** Export payload per contract section 6. */
+function buildBackup(tree, people = [], relationships = [], user = null) {
+  const rawTree = toPlain(tree);
+  const safePeople = (people || []).map((person) => {
+    const raw = toPlain(person);
+    const clean = stripCredentials(sanitize(raw));
+    delete clean.passwordHash;
+    delete clean.token;
+    return clean;
+  });
+  const safeRelationships = (relationships || []).map((relationship) => {
+    const raw = toPlain(relationship);
+    const clean = stripCredentials(sanitize(raw));
+    delete clean.passwordHash;
+    delete clean.token;
+    return clean;
+  });
+  const layout = {};
+  for (const person of safePeople) {
+    layout[String(person._id || person.id)] = {
+      x: Number(person.position?.x || 0),
+      y: Number(person.position?.y || 0),
+    };
+  }
+
+  return {
+    format: 'kinmap',
+    schemaVersion: 1,
+    exportDate: new Date().toISOString(),
+    tree: {
+      title: rawTree.title || 'Family Tree',
+      description: rawTree.description || '',
+      visibility: rawTree.visibility || 'private',
+      settings: rawTree.settings || {},
+      sourceTreeId: idOf(rawTree.sourceTreeId),
+      importedFrom: rawTree.importedFrom || null,
+    },
+    people: safePeople,
+    relationships: safeRelationships,
+    layout,
+    metadata: {
+      exportedBy: user?.email || 'unknown',
+      generatedBy: 'KinMap',
+      peopleCount: safePeople.length,
+      relationshipCount: safeRelationships.length,
+    },
+  };
+}
+
+function safeFileName(title) {
+  return String(title || 'family-tree')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase() || 'family-tree';
+}
+
+/** Stream a clean PDF family report into an Express response. */
+function streamPdf(res, tree, people = [], relationships = [], user = null) {
+  const fileName = `${safeFileName(tree?.title)}-kinmap.pdf`;
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+  res.setHeader('Cache-Control', 'no-store');
+
+  const doc = new PDFDocument({ margin: 50, size: 'A4', info: {
+    Title: `${tree?.title || 'Family Tree'} — KinMap`,
+    Author: user?.name || 'KinMap',
+    Subject: 'KinMap family tree export',
+  } });
+  doc.pipe(res);
+
+  doc.fontSize(22).fillColor('#111827').text(tree?.title || 'Family Tree');
+  doc.moveDown(0.4);
+  doc.fontSize(10).fillColor('#6B7280');
+  doc.text(`Generated by KinMap · ${new Date().toLocaleString()} · © 2026 KinMap`);
+  if (tree?.description) {
+    doc.moveDown(0.6).fontSize(11).fillColor('#374151').text(String(tree.description));
+  }
+  doc.moveDown(1);
+
+  const ensureSpace = (needed = 40) => {
+    if (doc.y + needed > doc.page.height - doc.page.margins.bottom) doc.addPage();
+  };
+
+  doc.fontSize(14).fillColor('#111827').text('Family Members');
+  doc.moveDown(0.5);
+  doc.fontSize(10).fillColor('#374151');
+  if (!people.length) {
+    doc.text('No people recorded yet.');
+  }
+  for (const person of people) {
+    ensureSpace(34);
+    const display = person.displayName || person.originalName || person.nickname ||
+      (person.isUnknown ? `Unknown ${person.unknownKind || 'Person'}` : 'Unnamed');
+    const birth = person.birthDate ? new Date(person.birthDate).getFullYear() : '';
+    const instagram = person.instagramUsername ? ` · @${person.instagramUsername}` : '';
+    doc.fontSize(11).fillColor('#111827').text(`${display}${birth ? ` (b. ${birth})` : ''}${instagram}`);
+    if (person.notes) doc.fontSize(9).fillColor('#6B7280').text(String(person.notes).slice(0, 300), { indent: 12 });
+    doc.moveDown(0.3);
+  }
+
+  doc.moveDown(1);
+  ensureSpace(40);
+  doc.fontSize(14).fillColor('#111827').text('Relationships');
+  doc.moveDown(0.5);
+  doc.fontSize(10).fillColor('#374151');
+  if (!relationships.length) {
+    doc.text('No relationships recorded yet.');
+  }
+  const nameFor = (id) => {
+    const person = people.find((p) => String(p._id || p.id) === String(id));
+    return person ? (person.displayName || person.originalName || person.nickname || 'Unknown') : String(id);
+  };
+  for (const rel of relationships) {
+    ensureSpace(20);
+    const a = nameFor(rel.personA ?? rel.source);
+    const b = nameFor(rel.personB ?? rel.target);
+    const type = String(rel.relationshipType || rel.relationType || 'relative').replace(/_/g, ' ');
+    const qualifier = rel.parentRole ? ` (${rel.parentRole})` : rel.kind && rel.kind !== 'blood' ? ` (${rel.kind})` : '';
+    doc.text(`• ${a} — ${b}: ${type}${qualifier}`);
+  }
+
+  doc.moveDown(1.5);
+  ensureSpace(20);
+  doc.fontSize(9).fillColor('#9CA3AF').text('Made with ❤️ by VV · KinMap 2026');
+  doc.end();
+  return doc;
+}
+
+const XML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
+const escapeXml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => XML_ESCAPES[char]);
+
+const PNG_COLORS = {
+  paternal: '#EF4444',
+  maternal: '#3B82F6',
+  other: '#A78BFA',
+  unclassified: '#A78BFA',
+};
+
+/**
+ * Server-side PNG renderer. It intentionally uses a compact SVG layout rather
+ * than a browser screenshot, so exports work in headless API deployments.
+ */
+async function renderPng(tree, people = [], relationships = []) {
+  const width = 1600;
+  const header = 110;
+  const pad = 48;
+  const cardW = 190;
+  const cardH = 74;
+  const maxHeight = 6000;
+
+  const nodes = people.slice(0, 1000).map((person, index) => {
+    const raw = toPlain(person);
+    return {
+      raw,
+      id: String(raw._id || raw.id || `person-${index + 1}`),
+      x: Number(raw.position?.x) || 0,
+      y: Number(raw.position?.y) || 0,
+      name: raw.displayName || raw.originalName || raw.nickname ||
+        (raw.isUnknown ? `Unknown ${raw.unknownKind || 'Person'}` : 'Unnamed'),
+    };
+  });
+
+  const xs = nodes.map((node) => node.x);
+  const ys = nodes.map((node) => node.y);
+  const minX = xs.length ? Math.min(...xs) : 0;
+  const maxX = xs.length ? Math.max(...xs) : 0;
+  const minY = ys.length ? Math.min(...ys) : 0;
+  const maxY = ys.length ? Math.max(...ys) : 0;
+  const spanX = Math.max(maxX - minX, 1);
+  const spanY = Math.max(maxY - minY, 1);
+  const scale = Math.max(0.18, Math.min(
+    1.4,
+    (width - pad * 2) / (spanX + cardW),
+    (maxHeight - header - pad * 2) / (spanY + cardH)
+  ));
+  const height = Math.max(760, Math.min(
+    maxHeight,
+    Math.ceil(header + pad * 2 + spanY * scale + cardH)
+  ));
+  const place = (node) => ({
+    x: pad + (node.x - minX) * scale,
+    y: header + pad + (node.y - minY) * scale,
+  });
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+
+  const edges = relationships.slice(0, 2500).map((relationship) => {
+    const raw = toPlain(relationship);
+    const from = byId.get(String(raw.personA ?? raw.source));
+    const to = byId.get(String(raw.personB ?? raw.target));
+    if (!from || !to) return '';
+    const a = place(from);
+    const b = place(to);
+    const lineage = raw.lineage || (raw.parentRole === 'father' ? 'paternal' : raw.parentRole === 'mother' ? 'maternal' : 'other');
+    const color = PNG_COLORS[lineage] || PNG_COLORS.other;
+    return `<line x1="${(a.x + cardW / 2).toFixed(1)}" y1="${(a.y + cardH).toFixed(1)}" x2="${(b.x + cardW / 2).toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${color}" stroke-width="2.5" stroke-opacity="0.9" />`;
+  }).join('');
+
+  const cards = nodes.map((node, index) => {
+    const { x, y } = place(node);
+    const label = escapeXml(node.name.length > 26 ? `${node.name.slice(0, 25)}…` : node.name);
+    const subtitle = node.raw.nickname && node.raw.nickname !== node.name
+      ? `“${escapeXml(String(node.raw.nickname).slice(0, 24))}”`
+      : (node.raw.birthDate ? `b. ${escapeXml(new Date(node.raw.birthDate).getFullYear())}` : `#${index + 1}`);
+    return `<g>
+      <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cardW}" height="${cardH}" rx="14" fill="#171126" stroke="#3b82f6" stroke-opacity="0.45" />
+      <circle cx="${(x + 24).toFixed(1)}" cy="${(y + 26).toFixed(1)}" r="12" fill="#a78bfa" />
+      <text x="${(x + 24).toFixed(1)}" y="${(y + 31).toFixed(1)}" text-anchor="middle" font-size="11" fill="#061024" font-family="Arial, sans-serif">${escapeXml((node.name[0] || '?').toUpperCase())}</text>
+      <text x="${(x + 44).toFixed(1)}" y="${(y + 30).toFixed(1)}" font-size="14" font-weight="600" fill="#f8f5ff" font-family="Arial, sans-serif">${label}</text>
+      <text x="${(x + 44).toFixed(1)}" y="${(y + 51).toFixed(1)}" font-size="11" fill="#b9aecb" font-family="Arial, sans-serif">${subtitle}</text>
+    </g>`;
+  }).join('');
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+    <defs>
+      <linearGradient id="km-bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#0d0a18" />
+        <stop offset="55%" stop-color="#151027" />
+        <stop offset="100%" stop-color="#0b0916" />
+      </linearGradient>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#km-bg)" />
+    <text x="${pad}" y="46" font-size="28" font-weight="700" fill="#3b82f6" font-family="Arial, sans-serif">${escapeXml(tree?.title || 'Family Tree')}</text>
+    <text x="${pad}" y="76" font-size="13" fill="#b9aecb" font-family="Arial, sans-serif">${nodes.length} people · ${relationships.length} relationships · Generated by KinMap · © 2026 KinMap</text>
+    <g>${edges}</g>
+    <g>${cards}</g>
+  </svg>`;
+
+  return sharp(Buffer.from(svg)).png().toBuffer();
+}
+
+/** Validate + normalize an untrusted .kinmap payload. Throws on bad input. */
+function sanitizeImportPayload(payload) {
+  let raw = payload;
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw);
+    } catch (_) {
+      throw new Error('Import file is not valid JSON.');
+    }
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('Import payload must be a JSON object.');
+  }
+  if (raw.format !== 'kinmap') {
+    throw new Error('Unsupported import format. Expected "kinmap".');
+  }
+  if (Number(raw.schemaVersion) !== 1) {
+    throw new Error('Unsupported schemaVersion. Expected 1.');
+  }
+  if (!Array.isArray(raw.people)) throw new Error('Import payload must contain a "people" array.');
+  if (!Array.isArray(raw.relationships)) throw new Error('Import payload must contain a "relationships" array.');
+  if (raw.people.length > MAX_PEOPLE) throw new Error(`Import contains too many people (max ${MAX_PEOPLE}).`);
+  if (raw.relationships.length > MAX_RELATIONSHIPS) {
+    throw new Error(`Import contains too many relationships (max ${MAX_RELATIONSHIPS}).`);
+  }
+
+  const cleaned = sanitize(raw);
+  const metadata = cleaned.metadata || {};
+  const sourceTree = cleaned.tree || {};
+
+  const people = cleaned.people.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new Error(`Person at index ${index} is invalid.`);
+    }
+    const person = pick(item, PERSON_FIELDS);
+    person.sourceId = idOf(item._id !== undefined ? item._id : item.id) || `import-person-${index + 1}`;
+    person.originalName = cleanString(person.originalName, 150);
+    person.nickname = cleanString(person.nickname, 100);
+    if (!person.originalName && !person.nickname && !person.isUnknown) person.isUnknown = true;
+    if (person.isUnknown && !person.unknownKind) person.unknownKind = 'Person';
+    if (person.instagramUsername) {
+      person.instagramUsername = cleanString(person.instagramUsername, 100).replace(/^@/, '').toLowerCase();
+    }
+    if (!['male', 'female', 'other', null, undefined].includes(person.gender)) person.gender = null;
+    if (person.birthDate) {
+      const date = new Date(person.birthDate);
+      person.birthDate = Number.isNaN(date.getTime()) ? null : date.toISOString();
+    } else person.birthDate = null;
+    person.birthOrder = Number.isFinite(Number(person.birthOrder)) ? Number(person.birthOrder) : null;
+    person.notes = cleanString(person.notes, 5000);
+    // Imports persist photo references only; inline bytes must use the upload endpoint.
+    if (person.photo !== undefined) person.photo = assertPhotoUrl(person.photo, 'people[].photo');
+    person.contact = {
+      phone: cleanString(person.contact?.phone, 100),
+      email: cleanString(person.contact?.email, 150),
+    };
+    const layoutPoint = cleaned.layout?.[person.sourceId] || item.position || {};
+    person.position = {
+      x: Number.isFinite(Number(layoutPoint.x)) ? Number(layoutPoint.x) : 0,
+      y: Number.isFinite(Number(layoutPoint.y)) ? Number(layoutPoint.y) : 0,
+    };
+    person.isUnknown = Boolean(person.isUnknown);
+    person.verified = Boolean(person.verified);
+    return person;
+  });
+
+  const knownIds = new Set(people.map((p) => p.sourceId));
+  const relationships = [];
+  cleaned.relationships.forEach((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new Error(`Relationship at index ${index} is invalid.`);
+    }
+    const source = idOf(item.personA !== undefined ? item.personA : item.source);
+    const target = idOf(item.personB !== undefined ? item.personB : item.target);
+    if (!knownIds.has(source) || !knownIds.has(target) || source === target) return; // dangling link
+
+    const rel = pick(item, RELATIONSHIP_FIELDS);
+    rel.personA = source;
+    rel.personB = target;
+    rel.sourceId = idOf(item._id !== undefined ? item._id : item.id) || `import-rel-${index + 1}`;
+    rel.relationshipType = cleanString(
+      item.relationshipType || item.relationType || 'other', 40
+    ).toLowerCase() || 'other';
+    rel.parentRole = ['father', 'mother'].includes(rel.parentRole) ? rel.parentRole : null;
+    rel.lineage = ['paternal', 'maternal', 'other', 'unknown'].includes(rel.lineage) ? rel.lineage : null;
+    rel.kind = ['blood', 'marriage', 'adoption', 'step', 'social', 'unknown'].includes(rel.kind) ? rel.kind : 'blood';
+    rel.verified = Boolean(rel.verified);
+    relationships.push(rel);
+  });
+
+  return {
+    tree: {
+      title: cleanString(sourceTree.title, 150) || 'Imported Family Tree',
+      description: cleanString(sourceTree.description, 2000),
+      visibility: 'private', // imports are private until explicitly published
+      // Only presentation defaults are imported. Sharing/privacy flags must be
+      // chosen explicitly after import, never inherited from an exported file.
+      settings: sanitizeImportedSettings(sourceTree.settings),
+      sourceTreeId: idOf(sourceTree.sourceTreeId) || null,
+      importedFrom: cleanString(metadata.exportedBy, 150) || null,
+    },
+    people,
+    relationships,
+    layout: cleaned.layout || {},
+    metadata: {
+      exportedBy: cleanString(metadata.exportedBy, 150) || 'unknown',
+      generatedBy: cleanString(metadata.generatedBy, 50) || 'KinMap',
+    },
+  };
+}
+
+/** Estimate generations from parent links (oldest known ancestor = generation 1). */
+function estimateGenerations(people, relationships) {
+  const children = new Map();
+  for (const rel of relationships) {
+    const type = String(rel.relationshipType || '').toLowerCase();
+    let parent = null;
+    let child = null;
+    if (['father', 'mother', 'parent', 'grandfather', 'grandmother'].includes(type)) {
+      parent = rel.personA; child = rel.personB;
+    } else if (['son', 'daughter'].includes(type)) {
+      parent = rel.personB; child = rel.personA;
+    } else if (['father', 'mother'].includes(rel.parentRole)) {
+      parent = rel.personA; child = rel.personB;
+    }
+    if (parent && child && parent !== child) {
+      if (!children.has(parent)) children.set(parent, []);
+      children.get(parent).push(child);
+    }
+  }
+
+  const indegree = new Map(people.map((p) => [p.sourceId, 0]));
+  for (const targets of children.values()) {
+    for (const target of targets) indegree.set(target, (indegree.get(target) || 0) + 1);
+  }
+  const queue = people.filter((p) => (indegree.get(p.sourceId) || 0) === 0).map((p) => p.sourceId);
+  const depth = new Map(queue.map((id) => [id, 1]));
+  let maxGeneration = people.length ? 1 : 0;
+  let visited = 0;
+
+  while (queue.length && visited < MAX_PEOPLE) {
+    const current = queue.shift();
+    visited += 1;
+    maxGeneration = Math.max(maxGeneration, depth.get(current) || 1);
+    for (const child of children.get(current) || []) {
+      const next = (depth.get(current) || 1) + 1;
+      if (next > (depth.get(child) || 0)) {
+        depth.set(child, next);
+        queue.push(child);
+      }
+    }
+  }
+  return Math.min(maxGeneration, 100);
+}
+
+function previewImport(payload) {
+  const data = sanitizeImportPayload(payload);
+  return {
+    title: data.tree.title.endsWith(' (Imported)') ? data.tree.title : `${data.tree.title} (Imported)`,
+    people: data.people.length,
+    relationships: data.relationships.length,
+    unknownPeople: data.people.filter((p) => p.isUnknown).length,
+    generations: estimateGenerations(data.people, data.relationships),
+    sourceOwner: data.metadata.exportedBy,
+    sourceTreeId: data.tree.sourceTreeId,
+  };
+}
+
+module.exports = {
+  buildBackup,
+  streamPdf,
+  renderPng,
+  sanitizeImportPayload,
+  previewImport,
+  estimateGenerations,
+  safeFileName,
+  MAX_PEOPLE,
+  MAX_RELATIONSHIPS,
+};

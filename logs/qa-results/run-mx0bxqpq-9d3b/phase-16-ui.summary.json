@@ -1,0 +1,364 @@
+{
+  "name": "phase-16-ui",
+  "dedupePolicy": "strictest-wins: FAIL > NOT IMPLEMENTED > SKIP > PASS; ties keep the first emitted result",
+  "counts": {
+    "PASS": 23
+  },
+  "executed": 23,
+  "results": [
+    {
+      "at": "2026-11-28T11:33:04.432Z",
+      "id": "UI-001",
+      "label": "Landing page renders headline/CTA without fake demo credentials",
+      "status": "PASS",
+      "expected": "real headline and CTA visible, no demo credentials or page errors",
+      "actual": "headline=true, cta=true, fakeCredentials=false, pageErrors=0",
+      "detail": "",
+      "evidence": "url=http://localhost:5173/",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test --grep UI-001"
+    },
+    {
+      "at": "2026-11-28T11:33:10.538Z",
+      "id": "UI-002",
+      "label": "Registration validates input and creates a real account",
+      "status": "PASS",
+      "expected": "client-side validation alert plus real register + authenticated /auth/me",
+      "actual": "validation=true, registerToken=true, me=200, pageErrors=0",
+      "detail": "Fresh isolated account registered through the real UI; retained because no self-delete endpoint is exposed.",
+      "evidence": "account=ui-mx0bzzv5-4298d7@example.com",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test --grep UI-002"
+    },
+    {
+      "at": "2026-11-28T11:33:15.904Z",
+      "id": "UI-003",
+      "label": "Wrong password is rejected and correct login succeeds",
+      "status": "PASS",
+      "expected": "wrong password shows an error; correct password reaches /dashboard with a live token",
+      "actual": "wrongAlert=true, stayed=true, me=200, pageErrors=0",
+      "detail": "",
+      "evidence": "password values intentionally omitted",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test --grep UI-003"
+    },
+    {
+      "at": "2026-11-28T11:33:18.424Z",
+      "id": "UI-004",
+      "label": "Dashboard renders the real tree list or empty state",
+      "status": "PASS",
+      "expected": "dashboard trees match the live API list, or show the empty state when there are none",
+      "actual": "apiTrees=0, emptyState=true, allTitlesVisible=true, pageErrors=0",
+      "detail": "",
+      "evidence": "titles=[]",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test --grep UI-004"
+    },
+    {
+      "at": "2026-11-28T11:33:25.161Z",
+      "id": "UI-005",
+      "label": "Trees page create/rename/delete work against the live API",
+      "status": "PASS",
+      "expected": "tree created in UI is renamed and deleted through the real API",
+      "actual": "create=true, rename=200/UI005 Renamed mx0bzzv5-4298d7, delete=404, pageErrors=0",
+      "detail": "",
+      "evidence": "tree=1Rv_eEIbcBTNmkF2pBwd5",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test --grep UI-005"
+    },
+    {
+      "at": "2026-11-28T11:33:29.540Z",
+      "id": "UI-006",
+      "label": "Tree editor renders canvas, toolbar and nodes without page errors",
+      "status": "PASS",
+      "expected": "React Flow canvas, primary toolbar buttons and a real node render without page errors",
+      "actual": "toolbar=[true,true,true,true,true], node=UR\n\nUI006 Root mx0bzzv5-4298d7, rootId=true, pageErrors=0",
+      "detail": "",
+      "evidence": "tree=2pk16fsd4F1Nqkf2sosMk",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test --grep UI-006"
+    },
+    {
+      "at": "2026-11-28T11:33:39.842Z",
+      "id": "UI-007",
+      "label": "New person remains visible after a real browser refresh",
+      "status": "PASS",
+      "expected": "person added in the UI is present after reload and in the live API",
+      "actual": "apiPeople=2, found=true, pageErrors=0",
+      "detail": "",
+      "evidence": "tree=YURQml_HLsVfhBf8bmH8J",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js",
+        "frontend/src/components/AddRelationshipModal.jsx",
+        "backend/repositories/NeonRepository.js"
+      ],
+      "fix": "The canonical Add Family Member dialog posted birthOrder=\"\" and the API returned 400 Invalid input value; blank optional fields now become NULL and the dialog sends normalized values.",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test --grep UI-007"
+    },
+    {
+      "at": "2026-11-28T11:33:46.826Z",
+      "id": "UI-008",
+      "label": "AddRelationshipModal exposes the grouped relation catalog and search filtering",
+      "status": "PASS",
+      "expected": "28 grouped relation choices (29 catalog keys minus root) and working name filtering",
+      "actual": "choiceButtons=28, groups=7/7, filtered=true, pageErrors=0",
+      "detail": "",
+      "evidence": "tree=RrzqtO5KREiblSdsSnwuf",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js",
+        "frontend/src/pages/TreeEditor.jsx"
+      ],
+      "fix": "UI-008 clicked Add Relationship, which opens the existing-person connector modal, not the grouped catalog. It now waits for the real root node and opens Add Family Member, the canonical AddRelationshipModal entry point.",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test tests/phase-16-ui.spec.js --grep UI-008"
+    },
+    {
+      "at": "2026-11-28T11:33:59.323Z",
+      "id": "UI-009",
+      "label": "Explicit elder/younger birth order is recorded through the UI and API",
+      "status": "PASS",
+      "expected": "UI elder/younger choice writes authoritative birth_order values around the subject",
+      "actual": "root=1, elder=0, younger=2, pageErrors=0",
+      "detail": "",
+      "evidence": "tree=zu8PmD4BH-EP-2hYzdS49",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "The sibling birth-order flow now opens the canonical Add Family Member dialog after root hydration instead of the existing-person connector modal.",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test tests/phase-16-ui.spec.js --grep UI-009"
+    },
+    {
+      "at": "2026-11-28T11:34:05.789Z",
+      "id": "UI-010",
+      "label": "Route legend shows red paternal and blue maternal colours",
+      "status": "PASS",
+      "expected": "paternal red #EF4444 and maternal blue #3B82F6 legend swatches render with an analysis",
+      "actual": "paternal=rgb(239, 68, 68), maternal=rgb(59, 130, 246), result=true, rootId=true, pageErrors=0",
+      "detail": "",
+      "evidence": "tree=SaAnt9AZi7xX7woC_5vxJ",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test --grep UI-010"
+    },
+    {
+      "at": "2026-11-28T11:34:13.524Z",
+      "id": "UI-011",
+      "label": "Analysis result explains the route in English, Tamil and Tanglish",
+      "status": "PASS",
+      "expected": "analysis result shows terminology and explanations in all three language rows",
+      "actual": "terms=English,தமிழ்,Tanglish, explanations=English,தமிழ்,Tanglish, pageErrors=0",
+      "detail": "",
+      "evidence": "tree=2hD2ZwctmPFkCN6qD-_a3, resultLabels=[\"English\",\"தமிழ்\",\"Tanglish\"]",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "Language tabs are rendered with CSS uppercase; the assertion now matches labels case-insensitively instead of treating ENGLISH/TANGLISH as missing.",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test tests/phase-16-ui.spec.js --grep UI-011"
+    },
+    {
+      "at": "2026-11-28T11:34:19.047Z",
+      "id": "UI-012",
+      "label": "Connection search reports the cross-tree not-linked error",
+      "status": "PASS",
+      "expected": "live API rejects an unlinked cross-tree search and the UI surfaces the exact error",
+      "actual": "alert=\"These family trees are not linked. Link them before searching across trees.\", pageErrors=0",
+      "detail": "",
+      "evidence": "treeA=lBgYXUE3Qb15_Z5m_e7UL, treeB=GHZYIm1YqYufmkV--kSCd",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test --grep UI-012"
+    },
+    {
+      "at": "2026-11-28T11:34:29.009Z",
+      "id": "UI-013",
+      "label": "Settings language and theme changes persist",
+      "status": "PASS",
+      "expected": "theme and relationship language survive a full page reload",
+      "actual": "theme=light/light, themeSynced=true, language=tamil, languageSynced=true, pageErrors=0",
+      "detail": "",
+      "evidence": "isolated account=ui-lang-mx0bzzv5-4298d7@example.com",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js",
+        "frontend/src/main.jsx",
+        "frontend/src/store/uiStore.js"
+      ],
+      "fix": "Removed an unsolicited ThemeBridge mirror PUT that could race and overwrite an explicit theme selection; the test also waits for the real PUT /auth/settings response and uses an isolated account so Tamil does not leak into later UI cases.",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test tests/phase-16-ui.spec.js --grep UI-013"
+    },
+    {
+      "at": "2026-11-28T11:34:37.166Z",
+      "id": "UI-014",
+      "label": "Share/collaboration dialog displays a real invite URL",
+      "status": "PASS",
+      "expected": "public share URL and invite URL are generated by the live API and displayed",
+      "actual": "public=/public/<token>, invite=/invite/<token>, checks=true/true/true, pageErrors=0",
+      "detail": "",
+      "evidence": "tree=OwVWmY-EBYYDGPycelo9U; token values intentionally omitted",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "Scoped duplicate Share/Invite link controls and waited for the real /public/<slug> value after saving instead of reading a stale placeholder.",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test tests/phase-16-ui.spec.js --grep UI-014"
+    },
+    {
+      "at": "2026-11-28T11:34:42.982Z",
+      "id": "UI-015",
+      "label": "Import dialog rejects a bad file and imports a valid live export",
+      "status": "PASS",
+      "expected": "bad file produces a real error; a live export imports as a new independent tree",
+      "actual": "badError=\"Expected a KinMap backup with people and relationships arrays.\", importHttp=201, imported=true, pageErrors=0",
+      "detail": "",
+      "evidence": "sourceTree=WChjtLn-VIwAm0HVTaXQn, importedTree=eGQdnIWqimO8OGPCBwgWE",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "The dialog starts and ends on /dashboard, so the test now awaits the real POST /api/trees/import response instead of a no-op URL wait.",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test tests/phase-16-ui.spec.js --grep UI-015"
+    },
+    {
+      "at": "2026-11-28T11:34:50.438Z",
+      "id": "UI-016",
+      "label": "Export menu triggers real download events without page errors",
+      "status": "PASS",
+      "expected": "backup and JSON downloads are produced by real browser export actions",
+      "actual": "menuOptions=4/4, downloads=[\"ui016-mx0bzzv5-4298d7.kinmap\",\"ui016-mx0bzzv5-4298d7.json\"], pageErrors=0",
+      "detail": "",
+      "evidence": "tree=D06N50v0q4TzUCqWMcuuo",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test --grep UI-016"
+    },
+    {
+      "at": "2026-11-28T11:35:01.236Z",
+      "id": "UI-017",
+      "label": "Admin area is hidden for users and visible for an isolated admin",
+      "status": "PASS",
+      "expected": "normal user is denied and has no Admin link; isolated admin can open the admin area",
+      "actual": "userLink=0, denied=true, adminLink=1, adminRole=admin, nav=[\"KinMap dashboard\",\"Dashboard\",\"My Trees\",\"Find Connection\",\"Admin\",\"Settings\"], adminOverview=true, fixture=201, pageErrors=0",
+      "detail": "",
+      "evidence": "adminFixture=ui-admin-mx0bzzv5-4298d7@example.com; password intentionally omitted",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "waitForURL resolved before the lazy /admin route rendered; the test now waits for the Admin Console heading and reads the isolated admin role from browser storage for evidence.",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test tests/phase-16-ui.spec.js --grep UI-017"
+    },
+    {
+      "at": "2026-11-28T11:35:05.182Z",
+      "id": "UI-018",
+      "label": "Mobile navigation works without horizontal overflow",
+      "status": "PASS",
+      "expected": "mobile menu opens, navigates and leaves no horizontal overflow",
+      "actual": "sidebar=true, url=http://localhost:5173/trees, overflow={\"scrollWidth\":390,\"innerWidth\":390}, pageErrors=0",
+      "detail": "",
+      "evidence": "",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "The navigation label is \"My Trees\", not \"Trees\"; UI-013 now uses an isolated account so the shared fixture stays in English for this check.",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test tests/phase-16-ui.spec.js --grep UI-018"
+    },
+    {
+      "at": "2026-11-28T11:35:07.821Z",
+      "id": "UI-019",
+      "label": "Primary controls have accessible names",
+      "status": "PASS",
+      "expected": "every visible button and input has an accessible name",
+      "actual": "buttons=10, unnamed=0, inputs=0, unlabeledInputs=0, pageErrors=0",
+      "detail": "",
+      "evidence": "{\"buttons\":10,\"unnamed\":[],\"inputs\":0,\"unlabeledInputs\":[]}",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test --grep UI-019"
+    },
+    {
+      "at": "2026-11-28T11:35:17.829Z",
+      "id": "UI-020",
+      "label": "Empty/loading/error states render safely",
+      "status": "PASS",
+      "expected": "loading skeleton, real empty state and invalid-tree error redirect all render without page errors",
+      "actual": "loading=true, empty=true, errorRedirect=true, pageErrors=0",
+      "detail": "",
+      "evidence": "isolated account=ui-empty-mx0bzzv5-4298d7@example.com",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "The skeleton assertion sampled before mount; it now waits for the real loading state while the genuine /api/trees response is delayed by 1.5 s.",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test tests/phase-16-ui.spec.js --grep UI-020"
+    },
+    {
+      "at": "2026-11-28T11:35:29.441Z",
+      "id": "UI-021",
+      "label": "Representative buttons navigate, open, or call the API",
+      "status": "PASS",
+      "expected": "create dialog, import dialog, sidebar navigation and editor tools all respond",
+      "actual": "createDialog=true, importDialog=true, navigated=true, arranged=true, pageErrors=0",
+      "detail": "",
+      "evidence": "tree=DWJzMHezzQdgSyau8dsNG",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js"
+      ],
+      "fix": "Both the canvas overlay and the toolbar expose Zoom In; the test now scopes to the first control instead of failing strict-mode locator resolution.",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test tests/phase-16-ui.spec.js --grep UI-021"
+    },
+    {
+      "at": "2026-11-28T11:35:50.161Z",
+      "id": "UI-022",
+      "label": "Two browser sessions show live presence",
+      "status": "PASS",
+      "expected": "two contexts show presence, neither autosaves an empty tree, and the second session observes the first session’s REST commit",
+      "actual": "invite=201, rootStillPresent=true, emptyTreeSaves=[], secondSawPerson=true, collaboratorToast=false, pageErrors=0",
+      "detail": "",
+      "evidence": "tree=zRk4x0GmVnlBtqN8aHL_L; invite token intentionally omitted",
+      "files": [
+        "frontend/tests/phase-16-ui.spec.js",
+        "frontend/src/hooks/useAutoSave.js",
+        "frontend/src/pages/TreeEditor.jsx"
+      ],
+      "fix": "useAutoSave no longer treats the enabled-after-hydration transition as an edit; a collaborative load cannot PUT an empty people array.",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test --grep UI-022"
+    },
+    {
+      "at": "2026-11-28T11:35:59.796Z",
+      "id": "UI-023",
+      "label": "Password-change form calls the real API and reports success honestly",
+      "status": "PASS",
+      "expected": "UI form calls POST /auth/password, shows real success, clears inputs, invalidates the old password and keeps the current session",
+      "actual": "toast=true, cleared=true, oldLogin=401, newLogin=200, currentSession=200, pageErrors=0",
+      "detail": "",
+      "evidence": "isolated account=ui-password-mx0bzzv5-4298d7@example.com",
+      "files": [
+        "frontend/src/pages/Settings.jsx",
+        "backend/routes/auth.js",
+        "backend/controllers/authController.js"
+      ],
+      "fix": "Settings submitted PUT to a POST-only endpoint and hid 404/405 as an informational message; it now posts to the real endpoint and surfaces errors honestly.",
+      "retest": "node frontend/node_modules/@playwright/test/cli.js test --grep UI-023"
+    }
+  ]
+}

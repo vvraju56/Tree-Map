@@ -11,24 +11,53 @@ frontend/.vite/
 
 # Logs
 *.log
+npm-debug.log*
 vite.log
 
-# Environment files
+# Environment files (never commit secrets)
 .env
+.env.*
+!.env.example
 backend/.env
 frontend/.env
-*.local
 
-# Secrets
+# Secrets & credentials — always ignored, including service account JSON
 *.json
 !package*.json
 !tsconfig*.json
 !jsconfig*.json
 !*.eslintrc.json
 !*.webmanifest
+!firebase.json
+*adminsdk*.json
+*service-account*.json
+*credentials*.json
+
+# Exports / uploads
+*.kinmap
+*.pdf
+*.png
+!frontend/src/assets/**
+!frontend/public/**
 
 # OS / Editor
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
+
+# Local database / archive files
+.data/
+backend/.data/
+
+# Test / coverage
+coverage/
+.nyc_output/
+
+# QA evidence: retain only the final reviewed run and final verify log.
+!logs/qa-final-verify.log
+/logs/qa-results/qa-results.jsonl
+/logs/qa-results/run-*/
+!/logs/qa-results/run-mx0bxqpq-9d3b/
+!/logs/qa-results/latest.json
+!/logs/qa-results/run-mx0bxqpq-9d3b/*.json

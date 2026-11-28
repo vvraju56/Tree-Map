@@ -1,0 +1,36 @@
+services:
+  # Authoritative database in production is Neon PostgreSQL. This local
+  # Postgres instance is wire-compatible for development and CI.
+  postgres:
+    image: postgres:16
+    container_name: kinmap-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: kinmap
+      POSTGRES_PASSWORD: kinmap
+      POSTGRES_DB: kinmap
+    volumes:
+      - kinmap-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kinmap -d kinmap"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Secondary document store: snapshots, graph documents, import staging, cache.
+  mongo:
+    image: mongo:7
+    container_name: kinmap-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: kinmap
+    volumes:
+      - kinmap-mongo-data:/data/db
+
+volumes:
+  kinmap-postgres-data:
+  kinmap-mongo-data:

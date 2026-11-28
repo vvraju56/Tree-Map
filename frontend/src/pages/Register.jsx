@@ -1,125 +1,93 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { TreePine, Eye, EyeOff } from 'lucide-react';
-import useAuthStore from '../store/authStore';
-import BackgroundBlobs from '../components/BackgroundBlobs';
+import { GitBranch, UserRound, Mail, Lock, Eye, EyeOff, ArrowRight, Check, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
+import useAuthStore from '../store/authStore';
+import { useT } from '../i18n';
+import BackgroundBlobs from '../components/BackgroundBlobs';
 
 export default function Register() {
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
-  const [showPass, setShowPass] = useState(false);
-  const { register, loading } = useAuthStore();
+  const t = useT();
   const navigate = useNavigate();
+  const register = useAuthStore((s) => s.register);
+  const loading = useAuthStore((s) => s.loading);
+  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = async (e) => {
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const submit = async (e) => {
     e.preventDefault();
-    if (form.password.length < 6) {
-      toast.error('Password must be at least 6 characters');
-      return;
-    }
-    const res = await register(form.name, form.email, form.password);
+    if (!form.name.trim()) { setError(t('register.errName')); return; }
+    if (!/^\S+@\S+\.\S+$/.test(form.email)) { setError(t('register.errEmail')); return; }
+    if (form.password.length < 8) { setError(t('register.errPassword')); return; }
+    if (form.password !== form.confirm) { setError(t('register.errMatch')); return; }
+    setError('');
+    const res = await register(form.name.trim(), form.email.trim(), form.password);
     if (res.success) {
-      toast.success('Account created! Welcome to Tree-Map 🎉');
-      navigate('/dashboard');
+      toast.success(t('register.toast'));
+      navigate('/dashboard', { replace: true });
     } else {
-      toast.error(res.message);
+      toast.error(res.message || t('register.failed'));
+      setError(res.message || t('register.failed'));
     }
-  };
-
-  const inputStyle = {
-    background: 'rgba(255,255,255,0.05)',
-    border: '1px solid rgba(59,130,246,0.2)',
-    color: '#e8e8f0',
-    borderRadius: 12,
-    padding: '12px 16px',
-    fontSize: 14,
-    width: '100%',
-    outline: 'none',
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 relative">
+    <div className="min-h-screen flex items-center justify-center p-4 sm:p-8 relative">
       <BackgroundBlobs />
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative z-10 w-full max-w-md"
-      >
-        <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' }}>
-              <TreePine size={20} color="#fff" />
-            </div>
-              <span style={{ fontFamily: 'Cinzel', fontSize: 24, color: '#3b82f6' }}>Tree-Map</span>
-          </Link>
-          <p className="mt-3 text-sm" style={{ color: '#8888aa' }}>Create your free account</p>
-        </div>
+      <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-0 glass-card overflow-hidden">
+        <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="p-7 sm:p-10 order-2 lg:order-1">
+          <h1 className="text-2xl font-bold text-gradient">{t('register.title')}</h1>
+          <p className="text-sm muted-text mt-2">{t('register.subtitle')}</p>
 
-        <div className="rounded-2xl p-8" style={{ background: 'rgba(14,14,24,0.95)', border: '1px solid rgba(59,130,246,0.15)' }}>
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={submit} className="mt-7 space-y-4">
             <div>
-              <label className="text-xs mb-1.5 block" style={{ color: '#8888aa' }}>Full Name</label>
-              <input
-                type="text"
-                style={inputStyle}
-                placeholder="Your name"
-                value={form.name}
-                onChange={e => setForm({ ...form, name: e.target.value })}
-                required
-              />
+              <label className="label-dark" htmlFor="reg-name">{t('common.fullName')}</label>
+              <div className="relative"><UserRound size={15} color="var(--text-muted)" className="absolute left-3 top-1/2 -translate-y-1/2" /><input id="reg-name" className="input-dark !pl-9" value={form.name} onChange={set('name')} placeholder={t('register.namePlaceholder')} autoComplete="name" required /></div>
             </div>
             <div>
-              <label className="text-xs mb-1.5 block" style={{ color: '#8888aa' }}>Email</label>
-              <input
-                type="email"
-                style={inputStyle}
-                placeholder="you@example.com"
-                value={form.email}
-                onChange={e => setForm({ ...form, email: e.target.value })}
-                required
-              />
+              <label className="label-dark" htmlFor="reg-email">{t('common.emailAddress')}</label>
+              <div className="relative"><Mail size={15} color="var(--text-muted)" className="absolute left-3 top-1/2 -translate-y-1/2" /><input id="reg-email" type="email" className="input-dark !pl-9" value={form.email} onChange={set('email')} placeholder={t('login.emailPlaceholder')} autoComplete="email" required /></div>
             </div>
-            <div>
-              <label className="text-xs mb-1.5 block" style={{ color: '#8888aa' }}>Password</label>
-              <div className="relative">
-                <input
-                  type={showPass ? 'text' : 'password'}
-                  style={{ ...inputStyle, paddingRight: 44 }}
-                  placeholder="Min 6 characters"
-                  value={form.password}
-                  onChange={e => setForm({ ...form, password: e.target.value })}
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPass(!showPass)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2"
-                  style={{ color: '#8888aa' }}
-                >
-                  {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="label-dark" htmlFor="reg-password">{t('common.password')}</label>
+                <div className="relative"><Lock size={15} color="var(--text-muted)" className="absolute left-3 top-1/2 -translate-y-1/2" /><input id="reg-password" type={show ? 'text' : 'password'} className="input-dark !pl-9 !pr-10" value={form.password} onChange={set('password')} placeholder={t('register.passwordPlaceholder')} autoComplete="new-password" required /><button type="button" onClick={() => setShow((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 muted-text hover:text-[var(--text-strong)]" aria-label={show ? t('login.hidePassword') : t('login.showPassword')}>{show ? <EyeOff size={14} /> : <Eye size={14} />}</button></div>
+              </div>
+              <div>
+                <label className="label-dark" htmlFor="reg-confirm">{t('register.confirmPlaceholder')}</label>
+                <div className="relative"><Lock size={15} color="var(--text-muted)" className="absolute left-3 top-1/2 -translate-y-1/2" /><input id="reg-confirm" type={show ? 'text' : 'password'} className="input-dark !pl-9" value={form.confirm} onChange={set('confirm')} placeholder={t('register.confirmPlaceholder')} autoComplete="new-password" required /></div>
               </div>
             </div>
-
-            <motion.button
-              type="submit"
-              disabled={loading}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className="w-full py-3 rounded-xl font-medium text-sm"
-              style={{ background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)', color: '#fff', opacity: loading ? 0.7 : 1 }}
-            >
-              {loading ? 'Creating account...' : 'Create Account'}
-            </motion.button>
+            {error && <p role="alert" className="text-xs text-[#fca5a5]">{error}</p>}
+            <button type="submit" className="btn-primary w-full !py-3" disabled={loading}>{loading ? t('register.creating') : <>{t('register.submit')} <ArrowRight size={16} /></>}</button>
           </form>
 
-          <p className="text-center text-sm mt-6" style={{ color: '#8888aa' }}>
-            Already have an account?{' '}
-            <Link to="/login" style={{ color: '#3b82f6' }}>Sign in</Link>
-          </p>
+          <p className="mt-7 text-center text-sm muted-text">{t('register.haveAccount')} <Link to="/login" className="accent-text font-semibold hover:underline">{t('register.signIn')}</Link></p>
+          <p className="mt-3 text-center"><Link to="/" className="text-xs muted-text hover:text-[var(--text-strong)]">{t('common.backHome')}</Link></p>
+        </motion.div>
+
+        <div className="hidden lg:flex flex-col justify-between p-10 relative overflow-hidden order-1 lg:order-2" style={{ background: 'linear-gradient(155deg, rgba(124,58,237,.18), rgba(59,130,246,.14) 50%, rgba(9,8,18,.65))' }}>
+          <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full blur-3xl" style={{ background: '#a78bfa', opacity: .22 }} />
+          <Link to="/" className="flex items-center gap-2.5 relative" aria-label="KinMap home">
+            <span className="w-9 h-9 rounded-2xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg,#3b82f6,#a78bfa)' }}><GitBranch size={18} color="#061024" /></span>
+            <span className="text-xl font-bold text-gradient" style={{ fontFamily: 'Cinzel, serif' }}>KinMap</span>
+          </Link>
+          <div className="relative">
+            <Sparkles size={28} color="#3b82f6" className="mb-5" />
+            <h2 className="text-3xl font-bold text-gradient leading-tight" style={{ fontFamily: 'Cinzel, serif' }}>{t('register.heroTitle')}</h2>
+            <div className="mt-7 space-y-3 text-sm text-white/85">
+              {['register.bullet1', 'register.bullet2', 'register.bullet3'].map((key) => (
+                <p key={key} className="flex items-center gap-2"><span className="w-5 h-5 rounded-full flex items-center justify-center" style={{ background: 'rgba(59,130,246,.2)' }}><Check size={12} color="#3b82f6" /></span>{t(key)}</p>
+              ))}
+            </div>
+          </div>
+          <p className="text-[11px] muted-text relative">{t('register.copyright')}</p>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

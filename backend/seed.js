@@ -1,78 +1,208 @@
+'use strict';
+
+/**
+ * Idempotent KinMap demo seed (Neon-authoritative).
+ *   npm run seed
+ * Creates the env-configured main admin, a demo account, the kinship
+ * dictionary and one rich sample tree containing the classic Raju / Arun
+ * first-cousin example. Re-running updates the same rows instead of
+ * duplicating them.
+ */
+
 require('dotenv').config();
-const { client, initDb } = require('./db');
+
 const bcrypt = require('bcryptjs');
+const neon = require('./db/neon');
+const repo = require('./repositories/NeonRepository');
+const dictionaryController = require('./controllers/dictionaryController');
 
-const generateId = () => {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
-    var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
-    return v.toString(16);
-  });
-};
+// Development-only demo identity. Production never creates this account.
+const DEMO_EMAIL = process.env.DEMO_EMAIL || 'demo@kinmap.app';
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD || 'demo123456';
+const TREE_TITLE = 'Raju Family Tree';
+const TREE_SEED_KEY = 'demo-raju-tree';
 
-const members = [
-  { id: 'p1', name: 'George Wilson', gender: 'male', birthDate: '1940', notes: 'Family patriarch', position: { x: 400, y: 40 } },
-  { id: 'p2', name: 'Mary Wilson', gender: 'female', birthDate: '1943', notes: 'Family matriarch', position: { x: 620, y: 40 } },
-  { id: 'p3', name: 'Robert Wilson', gender: 'male', birthDate: '1965', position: { x: 200, y: 220 } },
-  { id: 'p4', name: 'Linda Wilson', gender: 'female', birthDate: '1968', position: { x: 380, y: 220 } },
-  { id: 'p5', name: 'Tom Wilson', gender: 'male', birthDate: '1970', position: { x: 600, y: 220 } },
-  { id: 'p6', name: 'Alice Wilson', gender: 'female', birthDate: '1995', position: { x: 100, y: 400 } },
-  { id: 'p7', name: 'James Wilson', gender: 'male', birthDate: '1997', position: { x: 300, y: 400 } },
-  { id: 'p8', name: 'Emma Wilson', gender: 'female', birthDate: '2000', position: { x: 500, y: 400 } },
-  { id: 'p9', name: 'Noah Wilson', gender: 'male', birthDate: '2003', position: { x: 700, y: 400 } },
+function normalizeText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function displayNameFor(spec) {
+  if (spec.isUnknown) return `Unknown ${spec.unknownKind || 'Person'}`;
+  const original = spec.originalName || '';
+  const nickname = spec.nickname || '';
+  if (original && nickname && normalizeText(original) !== normalizeText(nickname)) {
+    return `${original} (${nickname})`;
+  }
+  return original || nickname;
+}
+
+const peopleSpecs = [
+  { seedKey: 'grandfather', originalName: 'Murugan', nickname: 'Thatha', gender: 'male', birthDate: '1940-04-12', notes: 'Family patriarch — paternal grandfather', position: { x: 500, y: 40 } },
+  { seedKey: 'grandmother', originalName: 'Kannamma', nickname: 'Paati', gender: 'female', birthDate: '1945-08-03', notes: 'Family matriarch — paternal grandmother', position: { x: 760, y: 40 } },
+  { seedKey: 'father', originalName: 'Ravi', nickname: 'Appa', gender: 'male', birthDate: '1968-02-15', birthOrder: 1, notes: 'Raju’s father', position: { x: 330, y: 240 } },
+  { seedKey: 'uncle', originalName: 'Sekar', nickname: 'Chithappa', gender: 'male', birthDate: '1971-06-21', birthOrder: 2, notes: 'Raju’s younger paternal uncle — Arun’s father', position: { x: 930, y: 240 } },
+  { seedKey: 'mother', originalName: 'Lakshmi', nickname: 'Amma', gender: 'female', birthDate: '1970-11-09', notes: 'Raju’s mother', position: { x: 540, y: 240 } },
+  { seedKey: 'aunt', originalName: 'Meena', nickname: 'Chithi', gender: 'female', birthDate: '1974-01-27', notes: 'Arun’s mother', position: { x: 1140, y: 240 } },
+  { seedKey: 'raju', originalName: 'Raju', nickname: 'Raju', gender: 'male', birthDate: '1995-05-10', birthOrder: 1, notes: 'First cousin of Arun (paternal line)', position: { x: 330, y: 460 } },
+  { seedKey: 'priya', originalName: 'Priya', nickname: 'Akka', gender: 'female', birthDate: '1998-09-18', birthOrder: 2, notes: 'Raju’s younger sister', position: { x: 560, y: 460 } },
+  { seedKey: 'arun', originalName: 'Arun', nickname: 'Thambi', gender: 'male', birthDate: '1996-12-02', birthOrder: 1, notes: 'First cousin of Raju (paternal line)', position: { x: 930, y: 460 } },
+  { seedKey: 'divya', originalName: 'Divya', nickname: 'Thangai', gender: 'female', birthDate: '1999-03-30', birthOrder: 2, notes: 'Arun’s younger sister', position: { x: 1140, y: 460 } },
 ];
 
-const relationships = [
-  { id: 'r1', source: 'p1', target: 'p2', relationType: 'husband' },
-  { id: 'r2', source: 'p1', target: 'p3', relationType: 'father' },
-  { id: 'r3', source: 'p1', target: 'p5', relationType: 'father' },
-  { id: 'r4', source: 'p2', target: 'p3', relationType: 'mother' },
-  { id: 'r5', source: 'p2', target: 'p5', relationType: 'mother' },
-  { id: 'r6', source: 'p3', target: 'p4', relationType: 'husband' },
-  { id: 'r7', source: 'p3', target: 'p6', relationType: 'father' },
-  { id: 'r8', source: 'p3', target: 'p7', relationType: 'father' },
-  { id: 'r9', source: 'p4', target: 'p6', relationType: 'mother' },
-  { id: 'r10', source: 'p4', target: 'p7', relationType: 'mother' },
-  { id: 'r11', source: 'p5', target: 'p8', relationType: 'father' },
-  { id: 'r12', source: 'p5', target: 'p9', relationType: 'father' },
-  { id: 'r13', source: 'p3', target: 'p5', relationType: 'brother' },
+// [parentKey, childKey, relationshipType, parentRole, lineage]
+const relationshipSpecs = [
+  ['grandfather', 'father', 'father', 'father', 'paternal'],
+  ['grandmother', 'father', 'mother', 'mother', 'maternal'],
+  ['grandfather', 'uncle', 'father', 'father', 'paternal'],
+  ['grandmother', 'uncle', 'mother', 'mother', 'maternal'],
+  ['father', 'raju', 'father', 'father', 'paternal'],
+  ['mother', 'raju', 'mother', 'mother', 'maternal'],
+  ['father', 'priya', 'father', 'father', 'paternal'],
+  ['mother', 'priya', 'mother', 'mother', 'maternal'],
+  ['uncle', 'arun', 'father', 'father', 'paternal'],
+  ['aunt', 'arun', 'mother', 'mother', 'maternal'],
+  ['uncle', 'divya', 'father', 'father', 'paternal'],
+  ['aunt', 'divya', 'mother', 'mother', 'maternal'],
+  ['raju', 'priya', 'brother', null, 'paternal'],
+  ['arun', 'divya', 'brother', null, 'paternal'],
+  ['father', 'mother', 'husband', null, 'paternal'],
+  ['uncle', 'aunt', 'husband', null, 'paternal'],
 ];
+
+function personPatch(spec, treeId, createdBy) {
+  return {
+    treeId,
+    createdBy,
+    originalName: spec.originalName || '',
+    nickname: spec.nickname || '',
+    displayName: displayNameFor(spec),
+    gender: spec.gender || null,
+    birthDate: spec.birthDate || null,
+    birthOrder: spec.birthOrder ?? null,
+    isUnknown: Boolean(spec.isUnknown),
+    unknownKind: spec.unknownKind || null,
+    notes: spec.notes || '',
+    photo: null,
+    position: spec.position || { x: 0, y: 0 },
+    verified: spec.verified !== undefined ? spec.verified : !spec.isUnknown,
+    seedKey: spec.seedKey,
+  };
+}
+
+async function ensureUser({ email, name, password, role, seedKey = null, resetPassword = false }) {
+  let user = await repo.findUserByEmail(email);
+  const passwordHash = await bcrypt.hash(password, 12);
+  if (!user) {
+    user = await repo.createUser({ name, email, passwordHash, role, seedKey });
+    return { user, created: true };
+  }
+  const patch = { role, status: 'active' };
+  if (resetPassword) patch.password_hash = passwordHash;
+  if (seedKey && !user.seedKey) patch.seed_key = seedKey;
+  user = await repo.updateUser(user.id, patch);
+  return { user, created: false };
+}
 
 async function seed() {
-  try {
-    console.log('🔥 Initializing database...');
-    await initDb();
-    console.log('✅ Database initialized');
+  if (process.env.NODE_ENV === 'production' && (!process.env.MAIN_ADMIN_EMAIL || !process.env.MAIN_ADMIN_PASSWORD)) {
+    throw new Error('MAIN_ADMIN_EMAIL and MAIN_ADMIN_PASSWORD are required in production');
+  }
+  if (process.env.NODE_ENV !== 'production') {
+    process.env.MAIN_ADMIN_EMAIL = process.env.MAIN_ADMIN_EMAIL || 'admin@kinmap.app';
+    process.env.MAIN_ADMIN_PASSWORD = process.env.MAIN_ADMIN_PASSWORD || 'admin123456';
+  }
 
-    // Clear existing data
-    await client.execute('DELETE FROM family_trees');
-    await client.execute('DELETE FROM users');
+  console.log('🌱 KinMap seed starting…');
+  await neon.migrate();
 
-    // Create demo user
-    const userId = generateId();
-    const hashedPassword = await bcrypt.hash('demo123456', 12);
-    const now = new Date().toISOString();
-    
-    await client.execute({
-      sql: 'INSERT INTO users (id, name, email, password, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-    args: [userId, 'Demo User', 'demo@tree-map.app', hashedPassword, now, now]
+  await ensureUser({
+    email: process.env.MAIN_ADMIN_EMAIL,
+    name: 'KinMap Main Admin',
+    password: process.env.MAIN_ADMIN_PASSWORD,
+    role: 'main_admin',
+    seedKey: 'main-admin',
+  });
+  await dictionaryController.ensureSeeded();
+
+  // Demo users and sample trees are development-only. Production seeds only
+  // the environment-configured main admin and the reference dictionary.
+  if (process.env.NODE_ENV !== 'production' && process.env.SEED_DEMO_DATA !== 'false') {
+    const { user: demo } = await ensureUser({
+      email: DEMO_EMAIL,
+      name: 'Demo User',
+      password: DEMO_PASSWORD,
+      role: 'user',
+      seedKey: 'demo-user',
+      resetPassword: true,
     });
-    
-    console.log('✅ Demo user created: demo@tree-map.app / demo123456');
 
-    // Create sample tree
-    const treeId = generateId();
-    await client.execute({
-      sql: 'INSERT INTO family_trees (id, title, description, owner_id, members, relationships, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      args: [treeId, 'The Wilson Family', 'A sample four-generation family tree', userId, JSON.stringify(members), JSON.stringify(relationships), now, now]
-    });
-    
-    console.log('✅ Sample family tree created');
+    let tree = await repo.findTreeBySeedKey(TREE_SEED_KEY);
+    const treeData = {
+      title: TREE_TITLE,
+      description: 'A four-generation Tamil family tree demonstrating the Raju–Arun cousin relationship.',
+      visibility: 'public',
+      publicSlug: 'raju-family-tree',
+      settings: {
+        showBirthDate: true,
+        showPhoto: true,
+        showContact: false,
+        allowDownload: true,
+        allowPublicRelationshipSearch: true,
+      },
+      seedKey: TREE_SEED_KEY,
+    };
+    if (!tree) {
+      tree = await repo.createTree({ ...treeData, ownerId: demo.id });
+    } else {
+      tree = await repo.updateTree(tree.id, treeData);
+    }
 
-  console.log('\n🌳 Seed complete! Login with demo@tree-map.app / demo123456');
-  } catch (err) {
-    console.error('Seed failed:', err);
-    process.exit(1);
+    const peopleByKey = new Map();
+    for (const spec of peopleSpecs) {
+      const patch = personPatch(spec, tree.id, demo.id);
+      let person = await repo.findPersonBySeedKey(tree.id, spec.seedKey);
+      person = person ? await repo.updatePerson(person.id, patch) : await repo.createPerson(patch);
+      peopleByKey.set(spec.seedKey, person);
+    }
+
+    for (const [fromKey, toKey, relationshipType, parentRole, lineage] of relationshipSpecs) {
+      const personA = peopleByKey.get(fromKey);
+      const personB = peopleByKey.get(toKey);
+      await repo.createRelationship({
+        treeId: tree.id,
+        personA: personA.id,
+        personB: personB.id,
+        relationshipType,
+        parentRole: parentRole || null,
+        lineage: lineage || null,
+        kind: ['husband', 'wife', 'spouse'].includes(relationshipType) ? 'marriage' : 'blood',
+        verified: true,
+        createdBy: demo.id,
+      });
+    }
+
+    console.log('\n✅ Development seed complete!');
+    console.log(`   Demo login:  ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
+    console.log(`   Shared link: /shared/${tree.publicSlug}`);
+    console.log(`   People: ${peopleSpecs.length} · Relationships: ${relationshipSpecs.length}`);
+  } else {
+    console.log('\n✅ Production seed complete (no demo data created).');
+  }
+  if (process.env.NODE_ENV !== 'production') {
+    console.log(`   Admin login: ${process.env.MAIN_ADMIN_EMAIL} / ${process.env.MAIN_ADMIN_PASSWORD}`);
   }
 }
 
-seed();
+seed()
+  .catch((error) => {
+    console.error('❌ Seed failed:', error.message || error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await neon.close().catch(() => {});
+  });

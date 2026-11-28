@@ -1,0 +1,237 @@
+{
+  "name": "phase-09-db-realtime",
+  "counts": {
+    "PASS": 18
+  },
+  "executed": 18,
+  "results": [
+    {
+      "id": "DB-001",
+      "label": "health reports every backing service state honestly",
+      "status": "PASS",
+      "expected": "HTTP 200, neon=connected, status=ok, and string states for mongo/turso/realtime/firebase",
+      "actual": "{\"http\":200,\"status\":\"ok\",\"databases\":{\"neon\":\"connected\",\"mongo\":\"connected\",\"turso\":\"connected\",\"firebase\":\"disabled\",\"realtime\":\"connected\"}}",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "DB-002",
+      "label": "Neon schema contains every authoritative table name",
+      "status": "PASS",
+      "expected": "authoritative tables: users, family_trees, people, relationships, tree_permissions, tree_invitations, language_terms, revoked_tokens, sync_status, notification_deliveries, activity_logs",
+      "actual": "all authoritative tables present: users, family_trees, people, relationships, tree_permissions, tree_invitations, language_terms, revoked_tokens, sync_status, notification_deliveries, activity_logs",
+      "detail": "",
+      "evidence": "{\"schemaTables\":27,\"authoritativeTables\":[\"users\",\"family_trees\",\"people\",\"relationships\",\"tree_permissions\",\"tree_invitations\",\"language_terms\",\"revoked_tokens\",\"sync_status\",\"notification_deliveries\",\"activity_logs\"],\"presentTables\":[\"activity_logs\",\"admin_permissions\",\"admins\",\"announcements\",\"app_settings\",\"auth_sessions\",\"backup_jobs\",\"device_tokens\",\"export_history\",\"family_trees\",\"import_history\",\"language_terms\",\"notification_deliveries\",\"people\",\"public_shares\",\"relationship_calculation_history\",\"relationships\",\"revoked_tokens\",\"schema_migrations\",\"sync_outbox\",\"sync_status\",\"tree_invitations\",\"tree_links\",\"tree_members\",\"tree_permissions\",\"user_profiles\",\"users\"]}",
+      "files": [
+        "backend/repositories/NeonRepository.js",
+        "DATABASE_SCHEMA.md"
+      ],
+      "fix": "DB-002 must check the real Neon schema names, not legacy aliases.",
+      "retest": "node scripts/qa/phase-09-db-realtime.mjs"
+    },
+    {
+      "id": "DB-003",
+      "label": "REST write is already visible in Neon when the response returns",
+      "status": "PASS",
+      "expected": "people row original_name=db003-immediate-mx0by8ts-022783 immediately after HTTP 201",
+      "actual": "db003-immediate-mx0by8ts-022783 (0kaVjU1URq6udQFPht88e)",
+      "detail": "",
+      "evidence": "personId=0kaVjU1URq6udQFPht88e; no polling used",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "DB-004",
+      "label": "parent-cycle rejection leaves no inserted people or relationships",
+      "status": "PASS",
+      "expected": "HTTP 409 and unchanged Neon people/relationship counts",
+      "actual": "{\"http\":409,\"message\":\"That relationship would create a parent-child cycle\",\"people\":{\"before\":3,\"after\":3},\"relationships\":{\"before\":1,\"after\":1}}",
+      "detail": "",
+      "evidence": "treeId=H59dxdnoyPDSa4rzj5Ixi",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "DB-005",
+      "label": "second-spouse rejection rolls back the candidate person",
+      "status": "PASS",
+      "expected": "HTTP 409, no candidate person row, unchanged Neon counts",
+      "actual": "{\"http\":409,\"message\":\"KinMap records one spouse per person. Select the recorded spouse or change the existing relationship first.\",\"people\":{\"before\":5,\"after\":5},\"relationships\":{\"before\":2,\"after\":2},\"candidateRows\":0}",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "DB-009",
+      "label": "direct legacy unknown row is readable but excluded from /people/search",
+      "status": "PASS",
+      "expected": "row present in /trees/:id/people and absent from /people/search results",
+      "actual": "{\"readableLegacy\":true,\"searchStatus\":200,\"resultIds\":[]}",
+      "detail": "",
+      "evidence": "treeId=H59dxdnoyPDSa4rzj5Ixi; legacyId=legacy-mx0by8ts-022783",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "DB-010",
+      "label": "add-family commits all rows or none when a required anchor fails",
+      "status": "PASS",
+      "expected": "success inserts intermediate+relative; missing anchor and mid-transaction cycle insert zero rows",
+      "actual": "{\"success\":{\"http\":201,\"created\":2,\"people\":[2,4],\"relationships\":[1,3]},\"missingAnchor\":{\"http\":409,\"message\":\"Select or create the Father first. KinMap never invents an unknown person.\",\"people\":[4,4],\"relationships\":[3,3]},\"cycleRollback\":{\"http\":409,\"message\":\"That relationship would create a parent-child cycle\",\"people\":[4,4],\"relationships\":[3,3],\"strayRows\":0}}",
+      "detail": "",
+      "evidence": "treeId=BnIu9PunFd5mqZywKeRP6",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "DB-006",
+      "label": "no projection failures are recorded for the isolated trees",
+      "status": "PASS",
+      "expected": "outbox settles and zero sync_status=failed rows for this run",
+      "actual": "{\"outboxSettled\":true,\"batches\":14,\"failures\":0}",
+      "detail": "",
+      "evidence": "no failed projection rows",
+      "files": [
+        "scripts/qa/phase-09-db-realtime.mjs",
+        "backend/services/syncWorker.js"
+      ],
+      "fix": "The QA phase connects Mongoose and drains the real sync worker instead of relying on a 20-second wall-clock wait during a global outbox backlog.",
+      "retest": "node scripts/qa/phase-09-db-realtime.mjs"
+    },
+    {
+      "id": "DB-007",
+      "label": "Mongo holds all four derived projections for the isolated tree",
+      "status": "PASS",
+      "expected": "tree_snapshots, graph_documents, import_staging and relationship_cache each > 0",
+      "actual": "{\"tree_snapshots\":1,\"graph_documents\":1,\"import_staging\":1,\"relationship_cache\":1}",
+      "detail": "",
+      "evidence": "treeId=LhxcYtBheRAPdfEFFHIzH; analysisStatus=200; drainedBatches=14",
+      "files": [
+        "scripts/qa/phase-09-db-realtime.mjs",
+        "backend/services/syncWorker.js"
+      ],
+      "fix": "Projection assertions now run after the real outbox drain for this isolated tree, not before a backlogged worker catches up.",
+      "retest": "node scripts/qa/phase-09-db-realtime.mjs"
+    },
+    {
+      "id": "DB-008",
+      "label": "Turso archival backup metadata exists for the isolated tree",
+      "status": "PASS",
+      "expected": "backup_metadata row with the isolated tree_id",
+      "actual": "{\"backupMetadata\":2,\"archivedSnapshots\":0}",
+      "detail": "",
+      "evidence": "treeId=LhxcYtBheRAPdfEFFHIzH; drainedBatches=14",
+      "files": [
+        "scripts/qa/phase-09-db-realtime.mjs",
+        "backend/services/syncWorker.js"
+      ],
+      "fix": "Projection assertions now run after the real outbox drain for this isolated tree, not before a backlogged worker catches up.",
+      "retest": "node scripts/qa/phase-09-db-realtime.mjs"
+    },
+    {
+      "id": "RT-001",
+      "label": "non-collaborator socket join is rejected",
+      "status": "PASS",
+      "expected": "ack ok=false for a user with no grant and no ownership",
+      "actual": "{\"ok\":false,\"message\":\"You do not have access to this tree\"}",
+      "detail": "",
+      "evidence": "treeId=H59dxdnoyPDSa4rzj5Ixi",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "SHARE-PREREQ-RT",
+      "label": "realtime collaborator accepted the isolated invite",
+      "status": "PASS",
+      "expected": "HTTP 200",
+      "actual": "HTTP 200",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "RT-002",
+      "label": "two collaborators appear in the tree presence room",
+      "status": "PASS",
+      "expected": "two presence users after both sockets join",
+      "actual": "{\"owner\":true,\"collaborator\":true,\"users\":2}",
+      "detail": "",
+      "evidence": "treeId=H59dxdnoyPDSa4rzj5Ixi",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "RT-003",
+      "label": "cursor coordinates are relayed to the other session",
+      "status": "PASS",
+      "expected": "x=120, y=240 with the broadcaster identity and tree id",
+      "actual": "{\"treeId\":\"H59dxdnoyPDSa4rzj5Ixi\",\"position\":{\"x\":120,\"y\":240},\"userId\":\"hQsZPWzU-A1YAz0-lfXVM\"}",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "RT-004",
+      "label": "person.created is emitted after REST commit and identifies the REST actor",
+      "status": "PASS",
+      "expected": "tree:changed person.created, actorId=owner, Neon row already committed",
+      "actual": "{\"http\":201,\"committed\":true,\"event\":{\"action\":\"person.created\",\"treeId\":\"H59dxdnoyPDSa4rzj5Ixi\",\"actorId\":\"hQsZPWzU-A1YAz0-lfXVM\",\"personId\":\"bWZQx67F-x9RjJJ1IxUDB\"}}",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "RT-005",
+      "label": "tree events are scoped to the joined tree room",
+      "status": "PASS",
+      "expected": "no tree:changed delivered to a socket joined only to a different tree",
+      "actual": "{\"otherJoin\":true,\"leaked\":null}",
+      "detail": "",
+      "evidence": "sourceTree=H59dxdnoyPDSa4rzj5Ixi; otherTree=WZP_yc7SJwBS-KAcn1Rp8",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "RT-006",
+      "label": "removed collaborator is notified and force-leaves the room",
+      "status": "PASS",
+      "expected": "user:event collaborator.removed, presence drops to one, rejoin denied",
+      "actual": "{\"removalStatus\":200,\"noticeType\":\"collaborator.removed\",\"presenceUsers\":1,\"rejoinOk\":false}",
+      "detail": "",
+      "evidence": "",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    },
+    {
+      "id": "RT-007",
+      "label": "socket emit cannot mutate authoritative data",
+      "status": "PASS",
+      "expected": "made-up write events leave Neon people count unchanged",
+      "actual": "{\"before\":8,\"after\":8,\"forgedRows\":0}",
+      "detail": "",
+      "evidence": "events emitted: person:create, member:create, relationship:create",
+      "files": [],
+      "fix": "",
+      "retest": ""
+    }
+  ]
+}

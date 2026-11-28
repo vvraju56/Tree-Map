@@ -1,0 +1,32 @@
+{
+  "name": "kinmap",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KinMap — visual family tree and relationship roadmap",
+  "scripts": {
+    "start": "npm --prefix backend start",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "db:up": "docker compose up -d postgres mongo",
+    "db:down": "docker compose down",
+    "build": "npm --prefix frontend run build",
+    "test": "npm --prefix backend test && node scripts/test-relationship-engine.mjs",
+    "seed": "npm --prefix backend run seed",
+    "check": "node scripts/check-backend-syntax.mjs && npm run build",
+    "smoke": "node scripts/smoke-test.mjs",
+    "verify": "npm run verify:content && npm test && npm run smoke && npm run verify:family && npm run verify:extended-family && npm run verify:projections && npm run verify:realtime && npm run verify:features && npm run build",
+    "verify:content": "node scripts/check-production-content.mjs",
+    "verify:projections": "node scripts/verify-projections.mjs",
+    "verify:realtime": "node scripts/verify-realtime.mjs",
+    "verify:features": "node scripts/verify-features.mjs",
+    "verify:family": "node scripts/verify-family-relationships.mjs",
+    "verify:extended-family": "node scripts/verify-extended-family-relationships.mjs",
+    "qa": "node scripts/qa/run-all.mjs",
+    "qa:reports": "node scripts/qa/generate-reports.mjs",
+    "test:ui": "npm --prefix frontend exec playwright test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
